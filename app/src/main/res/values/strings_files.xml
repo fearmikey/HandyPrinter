@@ -55,6 +55,8 @@
     <string name="print_sheet_vibration_calibration">Vibration calibration</string>
     <string name="print_sheet_timelapse">Timelapse</string>
     <string name="print_sheet_plate_preview">Plate preview</string>
+    <string name="preview_zoom">Zoom in on preview</string>
+    <string name="preview_zoom_hint">Pinch to zoom · drag to move · double-tap to zoom</string>
     <string name="print_sheet_plate">Plate %1$d</string>
     <string name="print_sheet_duration">≈ %1$s</string>
     <string name="print_sheet_weight">%1$.1f g</string>

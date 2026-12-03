@@ -50,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
@@ -84,6 +85,8 @@ import com.fearmikey.handyprinter.printer.displayText
 import com.fearmikey.handyprinter.ui.common.EmptyState
 import com.fearmikey.handyprinter.ui.theme.StatusColors
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +107,16 @@ fun PrinterScreen(
     val cameraHidden = settings.cameraHidden
 
     // collectLatest: a new confirmation replaces the one on screen instead of queueing behind it.
-    LaunchedEffect(vm) { vm.messages.collectLatest { snackbar.showSnackbar(it) } }
+    // Refusals stay longer and can be dismissed: they explain what to change on the printer.
+    LaunchedEffect(vm) {
+        merge(
+            vm.messages.map { it to false },
+            vm.rejectionMessages.map { it to true },
+        ).collectLatest { (text, rejected) ->
+            if (rejected) snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
+            else snackbar.showSnackbar(text)
+        }
+    }
 
     Scaffold(
         topBar = {

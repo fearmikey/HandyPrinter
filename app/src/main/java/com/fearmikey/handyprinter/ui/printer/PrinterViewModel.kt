@@ -12,6 +12,7 @@ import com.fearmikey.handyprinter.data.TempPreset
 import com.fearmikey.handyprinter.printer.ConnectionStatus
 import com.fearmikey.handyprinter.printer.PrinterCommands
 import com.fearmikey.handyprinter.printer.PrinterConnection
+import com.fearmikey.handyprinter.data.PrinterModel
 import com.fearmikey.handyprinter.printer.PrinterState
 import com.fearmikey.handyprinter.printer.SpeedLevel
 import com.fearmikey.handyprinter.printer.Tray
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -65,6 +67,20 @@ class PrinterViewModel(app: Application) : AndroidViewModel(app) {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
 
+    /**
+     * Commands the printer refused, as text. Sending only proves the MQTT publish went out, so
+     * this follows (and on screen replaces) the confirmation from [messages].
+     */
+    val rejectionMessages = connection
+        .flatMapLatest { it?.rejections ?: emptyFlow() }
+        .map { r ->
+            when {
+                r.needsDeveloperMode || state.value.hms.any { it.isCommandRejected } -> str(R.string.printer_msg_rejected_dev_mode)
+                r.reason != null -> str(R.string.printer_msg_rejected_reason, r.reason)
+                else -> str(R.string.printer_msg_rejected)
+            }
+        }
+
     private fun hold(id: String?): PrinterConnection? {
         if (id == heldId) return id?.let { container.connections.get(it) }
         heldId?.let { container.connections.release(it) }
@@ -96,8 +112,13 @@ class PrinterViewModel(app: Application) : AndroidViewModel(app) {
     fun stop() = send(PrinterCommands.stop(), str(R.string.printer_msg_stopping))
     fun setSpeed(level: SpeedLevel) = send(PrinterCommands.speed(level), str(R.string.printer_msg_speed_set, str(level.labelRes), level.percent))
     fun setLight(on: Boolean) = send(PrinterCommands.chamberLight(on), str(if (on) R.string.printer_msg_light_on else R.string.printer_msg_light_off))
-    fun setNozzle(t: Int) = send(PrinterCommands.nozzleTemp(t), tempMessage(R.string.printer_msg_nozzle_target, R.string.printer_msg_nozzle_off, t))
-    fun setBed(t: Int) = send(PrinterCommands.bedTemp(t), tempMessage(R.string.printer_msg_bed_target, R.string.printer_msg_bed_off, t))
+    // Targets are capped to what the selected model supports (e.g. P1S bed 100 °C).
+    private val model get() = selected.value?.model ?: PrinterModel.UNKNOWN
+    private fun nozzleCap(t: Int) = t.coerceIn(0, model.maxNozzle)
+    private fun bedCap(t: Int) = t.coerceIn(0, model.maxBed)
+
+    fun setNozzle(t: Int) = nozzleCap(t).let { send(PrinterCommands.nozzleTemp(it), tempMessage(R.string.printer_msg_nozzle_target, R.string.printer_msg_nozzle_off, it)) }
+    fun setBed(t: Int) = bedCap(t).let { send(PrinterCommands.bedTemp(it), tempMessage(R.string.printer_msg_bed_target, R.string.printer_msg_bed_off, it)) }
     fun setChamber(t: Int) = send(PrinterCommands.chamberTemp(t), tempMessage(R.string.printer_msg_chamber_target, R.string.printer_msg_chamber_off, t))
     fun setFan(fan: Int, percent: Int) {
         val name = str(when (fan) { 1 -> R.string.printer_fan_part; 2 -> R.string.printer_fan_aux; else -> R.string.printer_fan_chamber })
@@ -107,9 +128,11 @@ class PrinterViewModel(app: Application) : AndroidViewModel(app) {
     /** Sets nozzle and bed together from a preset. */
     fun preheat(p: TempPreset) {
         val c = connection.value ?: return
+        val nozzle = nozzleCap(p.nozzle)
+        val bed = bedCap(p.bed)
         viewModelScope.launch {
-            val ok = c.send(PrinterCommands.nozzleTemp(p.nozzle)) && c.send(PrinterCommands.bedTemp(p.bed))
-            _messages.tryEmit(if (ok) str(R.string.printer_msg_preheating, p.name, p.nozzle, p.bed) else str(R.string.not_connected))
+            val ok = c.send(PrinterCommands.nozzleTemp(nozzle)) && c.send(PrinterCommands.bedTemp(bed))
+            _messages.tryEmit(if (ok) str(R.string.printer_msg_preheating, p.name, nozzle, bed) else str(R.string.not_connected))
         }
     }
 

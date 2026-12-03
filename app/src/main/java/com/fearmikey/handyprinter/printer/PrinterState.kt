@@ -98,6 +98,13 @@ data class HmsAlert(val attr: Long, val code: Long) {
             0x12 -> "AMS Lite"
             else -> "System"
         }
+
+    /**
+     * 0500_0500_0001_0007: firmware with "authorization control" refused an unsigned LAN command.
+     * Only LAN Only mode + Developer mode on the printer lets third-party clients control it.
+     */
+    val isCommandRejected: Boolean
+        get() = attr == 0x05000500L && code == 0x00010007L
 }
 
 data class Nozzle(val index: Int, val temp: Float, val target: Float)

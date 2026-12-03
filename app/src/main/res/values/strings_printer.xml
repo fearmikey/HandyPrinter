@@ -73,6 +73,10 @@
     <string name="printer_msg_timelapse_off">Timelapse off</string>
     <string name="printer_msg_recording_on">Recording on</string>
     <string name="printer_msg_recording_off">Recording off</string>
+    <string name="printer_msg_rejected">The printer refused the command</string>
+    <!-- %1$s: reason text reported by the printer -->
+    <string name="printer_msg_rejected_reason">The printer refused the command: %1$s</string>
+    <string name="printer_msg_rejected_dev_mode">The printer refused the command. Turn on LAN Only mode and Developer mode on the printer to control it from Handy Printer.</string>
 
     <!-- Print tab -->
     <string name="print_job">Print job</string>
@@ -92,6 +96,7 @@
     <string name="print_error">Print error %1$s</string>
     <!-- %1$s: severity, %2$s: module, %3$s: HMS code -->
     <string name="print_hms_line">%1$s · %2$s · HMS %3$s</string>
+    <string name="print_hms_command_rejected">The printer\'s firmware blocks commands from apps other than the vendor\'s. On the printer\'s screen open Settings → Network (WLAN), turn on LAN Only mode, and turn on Developer mode at the bottom of that menu, then try again.</string>
     <string name="print_alerts_hint">Look the code up on the printer\'s screen or in the printer wiki for details.</string>
     <string name="print_temperatures">Temperatures</string>
     <string name="print_nozzle">Nozzle</string>

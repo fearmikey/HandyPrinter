@@ -2,22 +2,6 @@ package com.fearmikey.handyprinter.ui.setup
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
-import com.fearmikey.handyprinter.R
-import com.fearmikey.handyprinter.ui.common.IconBadge
-import com.fearmikey.handyprinter.ui.common.StatusChip
-import com.fearmikey.handyprinter.ui.theme.StatusColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,19 +9,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -47,12 +40,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,42 +54,52 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.data.CameraMode
 import com.fearmikey.handyprinter.data.PrinterModel
 import com.fearmikey.handyprinter.ui.common.ConfirmDialog
+import com.fearmikey.handyprinter.ui.common.IconBadge
 import com.fearmikey.handyprinter.ui.common.SectionCard
+import com.fearmikey.handyprinter.ui.common.StatusChip
+import com.fearmikey.handyprinter.ui.theme.StatusColors
 
+/** New printers go through [AddPrinterWizard]; editing an existing printer uses the single form. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddPrinterScreen(editId: String?, onDone: () -> Unit, vm: AddPrinterViewModel = viewModel(key = "add-$editId")) {
+    if (editId == null) {
+        AddPrinterWizard(vm, onDone)
+        return
+    }
     LaunchedEffect(editId) { vm.load(editId) }
     val form by vm.form.collectAsState()
-    val discovered by vm.discovered.collectAsState()
-    val scanning by vm.scanning.collectAsState()
     val testing by vm.testing.collectAsState()
     val error by vm.error.collectAsState()
     val saved by vm.saved.collectAsState()
-    var showCode by remember { mutableStateOf(false) }
+    val check by vm.controlCheck.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
 
-    LaunchedEffect(saved) { if (saved) onDone() }
-    DisposableEffect(Unit) {
-        if (editId == null) vm.startScan()
-        onDispose { vm.stopScan() }
+    LaunchedEffect(saved) {
+        if (saved) {
+            vm.consumeSaved()
+            onDone()
+        }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(if (editId == null) R.string.action_add_printer else R.string.setup_title_edit)) },
+                title = { Text(stringResource(R.string.setup_title_edit)) },
                 navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
                 actions = {
-                    if (editId != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.setup_remove_printer)) }
+                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.setup_remove_printer)) }
                 },
             )
         },
@@ -105,104 +108,35 @@ fun AddPrinterScreen(editId: String?, onDone: () -> Unit, vm: AddPrinterViewMode
             Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (editId == null) {
-                SectionCard(
-                    stringResource(R.string.setup_discovered_title),
-                    icon = Icons.Default.Wifi,
-                    action = {
-                        if (scanning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else OutlinedButton(onClick = vm::startScan) { Text(stringResource(R.string.setup_scan)) }
-                    },
-                ) {
-                    if (discovered.isEmpty()) {
+            SectionCard(stringResource(R.string.setup_connection), icon = Icons.Default.Settings) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NameField(form, vm)
+                    HostField(form, vm)
+                    AccessCodeField(form, vm)
+                    AdvancedFields(form, vm)
+                }
+            }
+
+            error?.let { ErrorBanner(it) }
+
+            SaveButton(testing, stringResource(R.string.setup_test_and_save), vm::save)
+
+            // Printers added before the walkthrough existed never had their control checked.
+            if (check == ControlCheck.IDLE) {
+                SectionCard(stringResource(R.string.wizard_check_title), icon = Icons.Default.CheckCircle) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            stringResource(if (scanning) R.string.setup_scanning else R.string.setup_none_found),
+                            stringResource(R.string.setup_check_desc),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        discovered.forEach { p ->
-                            DiscoveredCard(
-                                name = p.name,
-                                model = PrinterModel.fromCode(p.modelCode).displayName,
-                                host = p.host,
-                                mode = p.connectMode,
-                                selected = form.host == p.host,
-                            ) { vm.pick(p) }
+                        OutlinedButton(onClick = vm::checkControl, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.setup_check_run))
                         }
                     }
                 }
-            }
-
-            SectionCard(stringResource(R.string.setup_connection), icon = Icons.Default.Settings) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = form.name, onValueChange = { v -> vm.update { it.copy(name = v) } },
-                        label = { Text(stringResource(R.string.setup_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    )
-                    val hostInvalid = form.host.isNotEmpty() && !isPlausibleHost(form.host)
-                    OutlinedTextField(
-                        value = form.host, onValueChange = { v -> vm.update { it.copy(host = v.trim()) } },
-                        label = { Text(stringResource(R.string.setup_ip)) }, placeholder = { Text(stringResource(R.string.setup_ip_placeholder)) },
-                        singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        isError = hostInvalid,
-                        supportingText = {
-                            Text(stringResource(if (hostInvalid) R.string.setup_ip_invalid else R.string.setup_ip_hint))
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    )
-                    // Access codes are 8 characters on current firmware; only hint, don't block, in case that changes.
-                    val codeLen = form.accessCode.length
-                    OutlinedTextField(
-                        value = form.accessCode, onValueChange = { v -> vm.update { it.copy(accessCode = v.trim()) } },
-                        label = { Text(stringResource(R.string.setup_access_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        supportingText = {
-                            Row {
-                                Text(
-                                    stringResource(if (codeLen in 1..7 || codeLen > 8) R.string.setup_access_code_length else R.string.setup_access_code_hint),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(stringResource(R.string.setup_access_code_counter, codeLen))
-                            }
-                        },
-                        visualTransformation = if (showCode) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        trailingIcon = {
-                            IconButton(onClick = { showCode = !showCode }) {
-                                Icon(if (showCode) Icons.Default.VisibilityOff else Icons.Default.Visibility, stringResource(R.string.setup_show_code))
-                            }
-                        },
-                    )
-                    OutlinedTextField(
-                        value = form.serial, onValueChange = { v -> vm.update { it.copy(serial = v.trim().uppercase()) } },
-                        label = { Text(stringResource(R.string.setup_serial)) },
-                        supportingText = { Text(stringResource(R.string.setup_serial_hint)) },
-                        singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    )
-                    ModelPicker(form.modelCode, form.serial) { code -> vm.update { it.copy(modelCode = code) } }
-                    CameraPicker(form.cameraMode) { m -> vm.update { it.copy(cameraMode = m) } }
-                }
-            }
-
-            error?.let {
-                Row(
-                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                    Spacer(Modifier.width(12.dp))
-                    Text(it, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-
-            Button(onClick = vm::save, enabled = !testing, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                if (testing) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.setup_testing))
-                } else Text(stringResource(R.string.setup_test_and_save))
+            } else {
+                ControlCheckResult(check, vm::checkControl)
             }
 
             SectionCard(stringResource(R.string.setup_howto_title), icon = Icons.AutoMirrored.Filled.HelpOutline) {
@@ -213,15 +147,7 @@ fun AddPrinterScreen(editId: String?, onDone: () -> Unit, vm: AddPrinterViewMode
                     Step(4, stringResource(R.string.setup_step_4))
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Default.Lock, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.setup_privacy_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                PrivacyNote()
             }
         }
     }
@@ -241,6 +167,142 @@ private val HOSTNAME = Regex("""^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-
 /** Loose check for the IP field: a valid IPv4 address, or a host name that isn't a malformed IP. */
 internal fun isPlausibleHost(h: String): Boolean =
     IPV4.matches(h) || (HOSTNAME.matches(h) && !h.all { it.isDigit() || it == '.' })
+
+/** Printers announcing themselves on this network; tapping one fills host, serial and model. */
+@Composable
+internal fun DiscoveredSection(vm: AddPrinterViewModel, form: PrinterForm) {
+    val discovered by vm.discovered.collectAsState()
+    val scanning by vm.scanning.collectAsState()
+    SectionCard(
+        stringResource(R.string.setup_discovered_title),
+        icon = Icons.Default.Wifi,
+        action = {
+            if (scanning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            else OutlinedButton(onClick = vm::startScan) { Text(stringResource(R.string.setup_scan)) }
+        },
+    ) {
+        if (discovered.isEmpty()) {
+            Text(
+                stringResource(if (scanning) R.string.setup_scanning else R.string.setup_none_found),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            discovered.forEach { p ->
+                DiscoveredCard(
+                    name = p.name,
+                    model = PrinterModel.fromCode(p.modelCode).displayName,
+                    host = p.host,
+                    mode = p.connectMode,
+                    selected = form.host == p.host,
+                ) { vm.pick(p) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NameField(form: PrinterForm, vm: AddPrinterViewModel) {
+    OutlinedTextField(
+        value = form.name, onValueChange = { v -> vm.update { it.copy(name = v) } },
+        label = { Text(stringResource(R.string.setup_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+internal fun HostField(form: PrinterForm, vm: AddPrinterViewModel) {
+    val hostInvalid = form.host.isNotEmpty() && !isPlausibleHost(form.host)
+    OutlinedTextField(
+        value = form.host, onValueChange = { v -> vm.update { it.copy(host = v.trim()) } },
+        label = { Text(stringResource(R.string.setup_ip)) }, placeholder = { Text(stringResource(R.string.setup_ip_placeholder)) },
+        singleLine = true, modifier = Modifier.fillMaxWidth(),
+        isError = hostInvalid,
+        supportingText = {
+            Text(stringResource(if (hostInvalid) R.string.setup_ip_invalid else R.string.setup_ip_hint))
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+    )
+}
+
+@Composable
+internal fun AccessCodeField(form: PrinterForm, vm: AddPrinterViewModel) {
+    var showCode by remember { mutableStateOf(false) }
+    // Access codes are 8 characters on current firmware; only hint, don't block, in case that changes.
+    val codeLen = form.accessCode.length
+    OutlinedTextField(
+        value = form.accessCode, onValueChange = { v -> vm.update { it.copy(accessCode = v.trim()) } },
+        label = { Text(stringResource(R.string.setup_access_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        supportingText = {
+            Row {
+                Text(
+                    stringResource(if (codeLen in 1..7 || codeLen > 8) R.string.setup_access_code_length else R.string.setup_access_code_hint),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(stringResource(R.string.setup_access_code_counter, codeLen))
+            }
+        },
+        visualTransformation = if (showCode) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = { showCode = !showCode }) {
+                Icon(if (showCode) Icons.Default.VisibilityOff else Icons.Default.Visibility, stringResource(R.string.setup_show_code))
+            }
+        },
+    )
+}
+
+/** Serial, model and camera: usually detected, so the walkthrough tucks them away. */
+@Composable
+internal fun AdvancedFields(form: PrinterForm, vm: AddPrinterViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = form.serial, onValueChange = { v -> vm.update { it.copy(serial = v.trim().uppercase()) } },
+            label = { Text(stringResource(R.string.setup_serial)) },
+            supportingText = { Text(stringResource(R.string.setup_serial_hint)) },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        ModelPicker(form.modelCode, form.serial) { code -> vm.update { it.copy(modelCode = code) } }
+        CameraPicker(form.cameraMode) { m -> vm.update { it.copy(cameraMode = m) } }
+    }
+}
+
+@Composable
+internal fun ErrorBanner(text: String) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+        Spacer(Modifier.width(12.dp))
+        Text(text, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+internal fun SaveButton(testing: Boolean, label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Button(onClick = onClick, enabled = enabled && !testing, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        if (testing) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.setup_testing))
+        } else Text(label)
+    }
+}
+
+@Composable
+internal fun PrivacyNote() {
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(Icons.Default.Lock, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(R.string.setup_privacy_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
 
 @Composable
 private fun DiscoveredCard(name: String, model: String, host: String, mode: String, selected: Boolean, onPick: () -> Unit) {
@@ -273,16 +335,21 @@ private fun DiscoveredCard(name: String, model: String, host: String, mode: Stri
 }
 
 @Composable
-private fun Step(n: Int, text: String) {
+internal fun Step(n: Int, text: String) {
     Row(verticalAlignment = Alignment.Top) {
-        Box(
-            Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("$n", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        }
+        StepNumber(n)
         Spacer(Modifier.width(12.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+@Composable
+internal fun StepNumber(n: Int) {
+    Box(
+        Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("$n", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
     }
 }
 

@@ -1,7 +1,5 @@
 package com.fearmikey.handyprinter.ui.send
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,7 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
+import com.fearmikey.handyprinter.ui.common.PlatePreview
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -213,11 +211,7 @@ private fun FileCard(file: IncomingFile, onRemove: (() -> Unit)?) {
             }
             val plates = file.project?.plates.orEmpty()
             plates.firstOrNull { it.thumbnail != null }?.thumbnail?.let {
-                Image(
-                    it.asImageBitmap(), stringResource(R.string.print_sheet_plate_preview),
-                    Modifier.fillMaxWidth().height(180.dp).clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                )
+                PlatePreview(it, 180.dp, MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainerHighest, Modifier.fillMaxWidth())
             }
             val seconds = plates.sumOf { it.predictionSeconds }
             val grams = plates.sumOf { it.weightGrams }

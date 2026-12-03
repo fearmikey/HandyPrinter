@@ -24,16 +24,20 @@ enum class PrinterModel(
     val camera: CameraKind,
     val enclosed: Boolean,
     val chamberSensor: Boolean,
+    /** Highest nozzle / bed target the printer accepts (published specs), in °C. */
+    val maxNozzle: Int,
+    val maxBed: Int,
 ) {
-    X1C("X1 Carbon", setOf("BL-P001", "3DPrinter-X1-Carbon"), CameraKind.RTSPS, true, true),
-    X1("X1", setOf("BL-P002", "3DPrinter-X1"), CameraKind.RTSPS, true, true),
-    X1E("X1E", setOf("C13"), CameraKind.RTSPS, true, true),
-    P1P("P1P", setOf("C11"), CameraKind.JPEG, false, false),
-    P1S("P1S", setOf("C12"), CameraKind.JPEG, true, false),
-    A1_MINI("A1 mini", setOf("N1"), CameraKind.JPEG, false, false),
-    A1("A1", setOf("N2S"), CameraKind.JPEG, false, false),
-    H2D("H2D", setOf("O1D"), CameraKind.RTSPS, true, true),
-    UNKNOWN("Unknown model", emptySet(), CameraKind.JPEG, true, false);
+    X1C("X1 Carbon", setOf("BL-P001", "3DPrinter-X1-Carbon"), CameraKind.RTSPS, true, true, 300, 110),
+    X1("X1", setOf("BL-P002", "3DPrinter-X1"), CameraKind.RTSPS, true, true, 300, 110),
+    X1E("X1E", setOf("C13"), CameraKind.RTSPS, true, true, 320, 120),
+    P1P("P1P", setOf("C11"), CameraKind.JPEG, false, false, 300, 100),
+    P1S("P1S", setOf("C12"), CameraKind.JPEG, true, false, 300, 100),
+    A1_MINI("A1 mini", setOf("N1"), CameraKind.JPEG, false, false, 300, 80),
+    A1("A1", setOf("N2S"), CameraKind.JPEG, false, false, 300, 100),
+    H2D("H2D", setOf("O1D"), CameraKind.RTSPS, true, true, 350, 120),
+    // Unknown: the widest preset range, so nothing valid is blocked.
+    UNKNOWN("Unknown model", emptySet(), CameraKind.JPEG, true, false, 300, 120);
 
     companion object {
         fun fromCode(code: String?): PrinterModel =

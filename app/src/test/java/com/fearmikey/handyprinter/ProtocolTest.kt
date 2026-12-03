@@ -2,6 +2,7 @@ package com.fearmikey.handyprinter
 
 import com.fearmikey.handyprinter.net.FtpsClient
 import com.fearmikey.handyprinter.net.JpegCameraStream
+import com.fearmikey.handyprinter.printer.CommandAck
 import com.fearmikey.handyprinter.printer.GcodeState
 import com.fearmikey.handyprinter.printer.HmsAlert
 import com.fearmikey.handyprinter.printer.ReportParser
@@ -70,6 +71,34 @@ class ProtocolTest {
         assertEquals("0300_0100_0001_0007", h.formatted)
         assertEquals("Fatal", h.severity)
         assertEquals("Motion controller", h.module)
+        assertTrue(!h.isCommandRejected)
+
+        val auth = HmsAlert(attr = 0x0500_0500L, code = 0x0001_0007L)
+        assertEquals("0500_0500_0001_0007", auth.formatted)
+        assertTrue(auth.isCommandRejected)
+    }
+
+    @Test
+    fun reportsCommandAcks() {
+        val seen = mutableListOf<CommandAck>()
+        val parser = ReportParser { seen += it }
+        parser.onMessage("""{"print":{"command":"push_status","result":"fail"}}""")
+        parser.onMessage("""{"print":{"command":"gcode_line","sequence_id":"7"}}""")
+        assertTrue(seen.isEmpty())
+
+        parser.onMessage("""{"print":{"command":"gcode_line","sequence_id":"7","result":"success","reason":"success"}}""")
+        assertEquals(CommandAck("gcode_line", "7", ok = true, reason = null, needsDeveloperMode = false), seen.single())
+
+        parser.onMessage("""{"print":{"command":"gcode_line","sequence_id":8,"result":"failed","reason":"mqtt message verify failed"}}""")
+        assertEquals(CommandAck("gcode_line", "8", ok = false, reason = "mqtt message verify failed", needsDeveloperMode = true), seen.last())
+
+        parser.onMessage("""{"system":{"command":"ledctrl","result":"fail"}}""")
+        assertEquals(CommandAck("ledctrl", "", ok = false, reason = null, needsDeveloperMode = false), seen.last())
+
+        // HMS arrives in status pushes and is parsed into state, not reported as an ack.
+        val s = parser.onMessage("""{"print":{"command":"push_status","hms":[{"attr":83887360,"code":65543}]}}""")!!
+        assertTrue(s.hms.single().isCommandRejected)
+        assertEquals(3, seen.size)
     }
 
     @Test

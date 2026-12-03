@@ -3,7 +3,6 @@ package com.fearmikey.handyprinter.ui.files
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
@@ -96,9 +95,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
+import com.fearmikey.handyprinter.ui.common.PlatePreview
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -539,12 +537,7 @@ private fun ProjectSection(
 ) {
     val p = project.plates.firstOrNull { it.index == plate }
     p?.thumbnail?.let {
-        Image(
-            it.asImageBitmap(), stringResource(R.string.print_sheet_plate_preview),
-            Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentScale = ContentScale.Fit,
-        )
+        PlatePreview(it, 220.dp, MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh, Modifier.fillMaxWidth())
     }
     if (project.plates.size > 1) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

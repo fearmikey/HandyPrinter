@@ -86,7 +86,7 @@
     <string name="setup_step_1">On the printer\'s screen open Settings → Network (WLAN).</string>
     <string name="setup_step_2">Turn on LAN Only mode. The printer then stops using the vendor cloud.</string>
     <string name="setup_step_3">Note the IP address and the access code shown there.</string>
-    <string name="setup_step_4">Newer firmware also has a Developer mode toggle next to LAN Only mode; turn it on so third-party apps may control the printer.</string>
+    <string name="setup_step_4">Turn on Developer mode at the bottom of the same menu, if your printer has it. Newer firmware refuses control commands (preheat, lights, starting prints) from other apps without it.</string>
     <string name="setup_privacy_note">Everything stays on your network: status over MQTT (port 8883), files over FTPS (990), camera on 322 or 6000, all TLS-encrypted. The printer\'s certificate is pinned on first connect.</string>
     <string name="setup_remove_title">Remove printer?</string>
     <string name="setup_remove_text">%1$s and its access code are removed from this device.</string>
@@ -102,6 +102,51 @@
     <string name="setup_error_discovery">Discovery failed: %1$s</string>
     <string name="setup_error_no_host">Enter the printer\'s IP address</string>
     <string name="setup_error_no_code">Enter the access code shown on the printer</string>
+
+    <!-- Add printer walkthrough -->
+    <!-- %1$d: current step, %2$d: number of steps -->
+    <string name="wizard_step_of">Step %1$d of %2$d</string>
+    <string name="wizard_continue">Continue</string>
+    <string name="wizard_connect">Connect</string>
+    <string name="wizard_finish">Finish</string>
+    <string name="wizard_prepare_title">Prepare your printer</string>
+    <string name="wizard_prepare_intro">Handy Printer talks to your printer directly over your own network. The printer has to allow that first. You only need to do this once.</string>
+    <string name="wizard_prepare_lan_title">Turn on LAN Only mode</string>
+    <string name="wizard_prepare_lan_body">On the printer\'s screen open Settings → Network (WLAN) and turn on LAN Only mode. The printer stops using the vendor cloud while it\'s on.</string>
+    <string name="wizard_prepare_dev_title">Turn on Developer mode</string>
+    <string name="wizard_prepare_dev_body">Scroll to the bottom of the same menu and turn on Developer mode. If your printer has no such switch, its firmware doesn\'t need it.</string>
+    <string name="wizard_prepare_note_title">Note the IP address and access code</string>
+    <string name="wizard_prepare_note_body">Both are shown on that screen. You\'ll enter the access code in a moment.</string>
+    <string name="wizard_prepare_why_title">Why Developer mode?</string>
+    <string name="wizard_prepare_why_body">Newer firmware only accepts commands from the vendor\'s own apps. Without Developer mode, Handy Printer can still show status and the camera, but the printer refuses preheating, lights, moving the toolhead and starting prints.</string>
+    <string name="wizard_prepare_confirm">LAN Only mode and Developer mode are on</string>
+    <string name="wizard_find_title">Find your printer</string>
+    <string name="wizard_find_intro">Pick your printer from the list, or type the IP address shown in the printer\'s network settings.</string>
+    <string name="wizard_find_manual">Enter the IP address</string>
+    <string name="wizard_find_cloud_warning">This printer is still in cloud mode. Go back a step and turn on LAN Only mode on the printer first.</string>
+    <string name="wizard_connect_title">Connect</string>
+    <string name="wizard_connect_intro">Enter the access code shown next to LAN Only mode. Handy Printer logs in once to check it and remembers the printer\'s certificate.</string>
+    <string name="wizard_more_options">More options</string>
+    <string name="wizard_fewer_options">Fewer options</string>
+    <string name="wizard_check_title">Check control</string>
+    <string name="wizard_check_running">Checking that the printer accepts commands…</string>
+    <string name="wizard_check_running_body">Handy Printer sends a harmless test command (M400, "wait until moves finish"). Nothing moves or heats up.</string>
+    <string name="wizard_check_ok_title">All set</string>
+    <string name="wizard_check_ok_body">The printer accepts commands from Handy Printer.</string>
+    <string name="wizard_check_refused_title">The printer refused the test command</string>
+    <string name="wizard_check_refused_body">Its firmware blocks commands from apps other than the vendor\'s. Until you change this, Handy Printer can show status and the camera, but controls won\'t work.</string>
+    <string name="wizard_check_refused_step_1">On the printer\'s screen open Settings → Network (WLAN).</string>
+    <string name="wizard_check_refused_step_2">Scroll to the bottom of that menu and turn on Developer mode.</string>
+    <string name="wizard_check_refused_step_3">Come back here and tap Check again.</string>
+    <string name="wizard_check_unconfirmed_title">No answer to the test command</string>
+    <string name="wizard_check_unconfirmed_body">The printer is connected but didn\'t confirm the command. Status and the camera work. If controls don\'t respond later, make sure Developer mode is on.</string>
+    <string name="wizard_check_busy_title">The printer is busy</string>
+    <string name="wizard_check_busy_body">It\'s printing right now, so no test command was sent. You can finish setup. If controls are refused later, turn on Developer mode.</string>
+    <string name="wizard_check_offline_title">Couldn\'t reach the printer</string>
+    <string name="wizard_check_offline_body">The printer is saved, but the check didn\'t finish. Make sure it\'s switched on and on the same network, then check again.</string>
+    <string name="wizard_check_again">Check again</string>
+    <string name="setup_check_desc">Make sure the printer accepts commands from Handy Printer. This sends a harmless test command (M400); nothing moves or heats up.</string>
+    <string name="setup_check_run">Check control</string>
     <string name="setup_warning_cert_changed">Warning: this printer\'s certificate differs from the pinned one. Saved anyway; confirm the new certificate on the printer screen.</string>
 
     <!-- Notifications (channel names are in strings.xml) -->

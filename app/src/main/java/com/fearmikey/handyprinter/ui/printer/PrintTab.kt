@@ -247,12 +247,22 @@ private fun AlertsCard(s: PrinterState) {
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (it.isCommandRejected) {
+                    Text(
+                        stringResource(R.string.print_hms_command_rejected),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
-            Text(
-                stringResource(R.string.print_alerts_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-            )
+            // Only for codes the app can't explain itself.
+            if (s.printErrorFormatted != null || s.hms.any { !it.isCommandRejected }) {
+                Text(
+                    stringResource(R.string.print_alerts_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
         }
     }
 }
@@ -295,7 +305,7 @@ private fun TemperatureCard(vm: PrinterViewModel, s: PrinterState, cfg: PrinterC
                 AssistChip(
                     onClick = { vm.preheat(p) },
                     enabled = idle,
-                    label = { Text(stringResource(R.string.print_preset_chip, p.name, p.nozzle, p.bed)) },
+                    label = { Text(stringResource(R.string.print_preset_chip, p.name, p.nozzle.coerceAtMost(cfg.model.maxNozzle), p.bed.coerceAtMost(cfg.model.maxBed))) },
                     leadingIcon = { Icon(Icons.Default.LocalFireDepartment, null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )
             }
@@ -317,9 +327,10 @@ private fun TemperatureCard(vm: PrinterViewModel, s: PrinterState, cfg: PrinterC
         }
     }
     when (editing) {
-        TempTarget.NOZZLE -> ValueDialog(stringResource(R.string.print_nozzle_target), s.nozzleTarget.toInt(), 0..300, 5, "°C",
+        // Ranges follow the model's limits; presets above them are capped in the chips and when sent.
+        TempTarget.NOZZLE -> ValueDialog(stringResource(R.string.print_nozzle_target), s.nozzleTarget.toInt(), 0..cfg.model.maxNozzle, 5, "°C",
             vm::setNozzle, presets = presets.map { it.name to it.nozzle }, onDismiss = { editing = null })
-        TempTarget.BED -> ValueDialog(stringResource(R.string.print_bed_target), s.bedTarget.toInt(), 0..120, 5, "°C",
+        TempTarget.BED -> ValueDialog(stringResource(R.string.print_bed_target), s.bedTarget.toInt(), 0..cfg.model.maxBed, 5, "°C",
             vm::setBed, presets = presets.map { it.name to it.bed }, onDismiss = { editing = null })
         TempTarget.CHAMBER -> ValueDialog(stringResource(R.string.print_chamber_target), (s.chamberTarget ?: 0f).toInt(), 0..65, 5, "°C",
             vm::setChamber) { editing = null }

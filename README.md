@@ -7,13 +7,13 @@ A free and open-source Android companion app for Bambu Lab 3D printers that work
 ## Features
 
 - **LAN-only**: status and control over MQTT/TLS (port 8883), storage over FTPS (990), camera over RTSPS (322) or the TLS JPEG stream (6000). Nothing leaves your network.
-- **Discovery**: finds printers that announce themselves on the network (SSDP), or add one by IP address and access code. The serial number is read from the printer's certificate.
+- **Guided setup**: a step-by-step walkthrough to enable LAN Only and Developer mode, find the printer (SSDP discovery, or by IP address), log in with the access code, and check that the printer accepts commands. The serial number is read from the printer's certificate.
 - **Certificate pinning**: the printer's TLS certificate is pinned on the first successful login; you are asked before a changed certificate is trusted.
-- **Live status**: progress, layer, remaining time and ETA, print stage, nozzle/bed/chamber temperatures, fan speeds, speed level, print errors and HMS alert codes.
+- **Live status**: progress, layer, remaining time and ETA, print stage, nozzle/bed/chamber temperatures, fan speeds, speed level, print errors and HMS alert codes. Commands the printer refuses are reported, with a hint when Developer mode is needed.
 - **Controls**: pause, resume and stop (with confirmation), speed levels (silent/standard/sport/ludicrous), temperature targets with preheat presets (editable in Settings) and cool down, part/aux/chamber fans, chamber light, X/Y/Z jog and homing, extrude/retract, timelapse and recording toggles, calibration, and a raw G-code console.
 - **Camera**: live view for X1/H2 (RTSP over TLS) and P1/A1 (JPEG stream) printers, full-screen mode, per-printer override; hide it to save bandwidth and screen space.
 - **AMS**: units with humidity and temperature, tray material, color and remaining filament, active tray; load, unload and edit filament (material + color).
-- **Files**: browse the printer's storage, upload `.3mf`/`.gcode` from your phone (optionally print right away), download (e.g. timelapses), delete. Start a print with plate selection, preview image, time/weight estimate, filament-to-AMS mapping (auto-suggested by material and color), and bed leveling / flow / vibration calibration / timelapse options. Unsliced projects are flagged.
+- **Files**: browse the printer's storage, upload `.3mf`/`.gcode` from your phone (optionally print right away), download (e.g. timelapses), delete. Start a print with plate selection, preview image (tap to pinch-zoom), time/weight estimate, filament-to-AMS mapping (auto-suggested by material and color), and bed leveling / flow / vibration calibration / timelapse options. Unsliced projects are flagged.
 - **Share to printer**: open or share `.3mf`/`.gcode` files (one or several) from a browser or file manager to Handy Printer, pick the printer and folder, and upload, optionally starting the print.
 - **Notifications**: an optional background monitor keeps the local connection open while a print runs and notifies you when it finishes, fails, pauses or raises an alert.
 - **Multiple printers**, Material 3 design with system/light/dark theme, optional wallpaper colors (Android 12+) and pure black dark mode; tablet and landscape layouts with a navigation rail and side-by-side camera.
@@ -21,8 +21,8 @@ A free and open-source Android companion app for Bambu Lab 3D printers that work
 ## Printer setup
 
 1. On the printer: Settings → Network (WLAN) → turn on **LAN Only** mode, and note the IP address and access code.
-2. On firmware with authorization control, also turn on **Developer mode** so third-party clients may send commands.
-3. In the app: Printer tab → Add printer → pick it from the list or enter IP and access code → Test connection & save.
+2. On firmware with authorization control, also turn on **Developer mode** (at the bottom of the same menu) so third-party clients may send commands.
+3. In the app: Add printer and follow the walkthrough. It finds the printer, logs in with the access code and finishes with a control check. For printers added earlier, Edit printer → Check control runs the same check.
 
 On Android 17 and later the app asks for the **Nearby devices / local network** permission, which Android requires for any LAN access.
 

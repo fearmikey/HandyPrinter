@@ -26,8 +26,9 @@ import kotlin.math.sin
  *
  * Prints run compressed: about 3 minutes of real time at Standard speed, while the reported
  * times match a normal print. Test events ([events]) are triggered from Settings, or while idle
- * from the G-code console as `;sim <id>` (hms, runout, fail, finish, clear, fast).
- * The error and HMS codes are made up for testing. They are not real printer codes.
+ * from the G-code console as `;sim <id>` (hms, runout, fail, finish, clear, fast, auth).
+ * The error and HMS codes are made up for testing. They are not real printer codes, except the
+ * authorization alert (`auth`: refuse every command like firmware without Developer mode).
  */
 internal class SimulatedP1S : SimulatedPrinter {
     private val requests = Channel<String>(Channel.UNLIMITED)
@@ -55,6 +56,8 @@ internal class SimulatedP1S : SimulatedPrinter {
     private var light = true
     private var printError = 0L
     private val hms = mutableListOf<Pair<Long, Long>>()
+    /** Imitates authorization-control firmware with Developer mode off. */
+    private var authRequired = false
     private var timelapse = false
     private var recording = true
     private var trayNow = 255
@@ -120,6 +123,7 @@ internal class SimulatedP1S : SimulatedPrinter {
         "finish" to "Finish now",
         "clear" to "Clear errors",
         "fast" to "Toggle 10× speed",
+        "auth" to "Toggle refusing commands (Developer mode off)",
     )
 
     override fun trigger(eventId: String) = request(PrinterCommands.gcode(";sim $eventId"))
@@ -130,6 +134,7 @@ internal class SimulatedP1S : SimulatedPrinter {
         val root = runCatching { JSONObject(payload) }.getOrNull() ?: return
         root.optJSONObject("pushing")?.let { if (it.optString("command") == "pushall") fullPushPending = true }
         root.optJSONObject("info")?.let { if (it.optString("command") == "get_version") publish(versionReply(it)) }
+        if (authRequired && refuse(root, publish)) return
         root.optJSONObject("system")?.let { s ->
             if (s.optString("command") == "ledctrl" && s.optString("led_node") == "chamber_light") {
                 light = s.optString("led_mode") == "on"
@@ -149,6 +154,17 @@ internal class SimulatedP1S : SimulatedPrinter {
             publish(ack("print", p))
         }
         dirty = true
+    }
+
+    /** Refuses control requests (but never the `;sim` test hooks) with a failed ack + the real HMS code. */
+    private fun refuse(root: JSONObject, publish: (String) -> Unit): Boolean {
+        val key = listOf("system", "camera", "print").firstOrNull { root.has(it) } ?: return false
+        val req = root.getJSONObject(key)
+        if (req.optString("command") == "gcode_line" && req.optString("param").trimStart().startsWith(";sim", ignoreCase = true)) return false
+        publish(ack(key, req, ok = false))
+        if (hms.none { it == AUTH_HMS }) hms += AUTH_HMS
+        dirty = true
+        return true
     }
 
     private fun handlePrint(p: JSONObject) {
@@ -263,6 +279,10 @@ internal class SimulatedP1S : SimulatedPrinter {
             "finish" -> if (gcodeState == "RUNNING") jobSeconds = jobTotalSeconds - 1
             "clear" -> { hms.clear(); printError = 0 }
             "fast" -> fast = !fast
+            "auth" -> {
+                authRequired = !authRequired
+                if (!authRequired) hms.remove(AUTH_HMS)
+            }
         }
     }
 
@@ -459,12 +479,13 @@ internal class SimulatedP1S : SimulatedPrinter {
                 .put(JSONObject().put("name", "ams/0").put("sw_ver", "00.00.06.49"))),
     ).toString()
 
-    private fun ack(key: String, req: JSONObject) = JSONObject().put(
+    private fun ack(key: String, req: JSONObject, ok: Boolean = true) = JSONObject().put(
         key,
         JSONObject()
             .put("command", req.optString("command"))
             .put("sequence_id", req.optString("sequence_id"))
-            .put("result", "success"),
+            .put("result", if (ok) "success" else "failed")
+            .put("reason", if (ok) "success" else "mqtt message verify failed"),
     ).toString()
 
     // ---------------------------------------------------------------- camera
@@ -520,6 +541,8 @@ internal class SimulatedP1S : SimulatedPrinter {
 
     private companion object {
         const val TICK_MS = 1000L
+        /** 0500_0500_0001_0007: unsigned command refused (real code, see HmsAlert.isCommandRejected). */
+        val AUTH_HMS = 0x05000500L to 0x00010007L
         const val AMBIENT = 25.0
         /** Real seconds a job takes at Standard speed. */
         const val REAL_JOB_SECONDS = 180.0

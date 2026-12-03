@@ -14,8 +14,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -50,9 +53,20 @@ class PrinterConnection(
     private val _status = MutableStateFlow<ConnectionStatus>(ConnectionStatus.Disconnected)
     val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
 
+    private val _acks = MutableSharedFlow<CommandAck>(extraBufferCapacity = 16)
+
+    /** Every command acknowledgement the printer sends (match a request by sequence id). */
+    val acks: SharedFlow<CommandAck> = _acks.asSharedFlow()
+
+    private val _rejections = MutableSharedFlow<CommandRejection>(extraBufferCapacity = 4)
+
+    /** Requests the printer refused (failed acknowledgement or the authorization HMS alert). */
+    val rejections: SharedFlow<CommandRejection> = _rejections.asSharedFlow()
+    @Volatile private var lastRejectionNanos = 0L
+
     private var job: Job? = null
     @Volatile private var client: MqttClient? = null
-    private val parser = ReportParser()
+    private val parser = ReportParser(::onAck)
 
     val isRunning get() = job?.isActive == true
 
@@ -129,6 +143,28 @@ class PrinterConnection(
         scope.launch { send(PrinterCommands.pushAll()) }
     }
 
+    private fun onAck(ack: CommandAck) {
+        _acks.tryEmit(ack)
+        if (!ack.ok) reportRejection(CommandRejection(ack.command, ack.reason, ack.needsDeveloperMode))
+    }
+
+    /** One action can send several commands (preheat = nozzle + bed): report them once. */
+    private fun reportRejection(r: CommandRejection) {
+        val now = System.nanoTime()
+        if (lastRejectionNanos != 0L && now - lastRejectionNanos < REJECTION_DEBOUNCE_NS) return
+        lastRejectionNanos = now
+        _rejections.tryEmit(r)
+    }
+
+    private fun publish(new: PrinterState) {
+        val old = _state.value
+        _state.value = new
+        // Only a newly raised alert counts; one already present when the report starts is old news.
+        if (old.hasReport && new.hms.any { it.isCommandRejected } && old.hms.none { it.isCommandRejected }) {
+            reportRejection(CommandRejection(command = null, reason = null, needsDeveloperMode = true))
+        }
+    }
+
     /** Same session flow as [runLoop] (connect, get_version + pushall, read reports), no network. */
     private suspend fun runSimulated(sim: SimulatedPrinter) {
         _status.value = ConnectionStatus.Connecting
@@ -139,7 +175,7 @@ class PrinterConnection(
         try {
             sim.request(PrinterCommands.getVersion())
             sim.request(PrinterCommands.pushAll())
-            sim.run { payload -> parser.onMessage(payload)?.let { _state.value = it } }
+            sim.run { payload -> parser.onMessage(payload)?.let(::publish) }
         } finally {
             simConnected = false
         }
@@ -187,7 +223,7 @@ class PrinterConnection(
                 }
                 try {
                     c.readLoop { _, payload ->
-                        parser.onMessage(payload.toString(Charsets.UTF_8))?.let { _state.value = it }
+                        parser.onMessage(payload.toString(Charsets.UTF_8))?.let(::publish)
                     }
                 } finally {
                     pinger.cancel()
@@ -222,5 +258,6 @@ class PrinterConnection(
     companion object {
         const val PORT = 8883
         const val KEEPALIVE_S = 30
+        private const val REJECTION_DEBOUNCE_NS = 3_000_000_000L
     }
 }

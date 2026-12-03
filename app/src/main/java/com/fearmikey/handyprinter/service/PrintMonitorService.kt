@@ -98,7 +98,8 @@ class PrintMonitorService : LifecycleService() {
                 else -> Unit
             }
         }
-        val newSerious = s.hms.filter { (it.code shr 16) in 1..2 } - prev.hms.toSet()
+        // The authorization alert follows a user action in the app, which already explains it.
+        val newSerious = s.hms.filter { (it.code shr 16) in 1..2 && !it.isCommandRejected } - prev.hms.toSet()
         if (settings.notifyOnError && newSerious.isNotEmpty()) {
             Notifications.postEvent(
                 this, notifId + 1, getString(R.string.notif_alert_title, name),
