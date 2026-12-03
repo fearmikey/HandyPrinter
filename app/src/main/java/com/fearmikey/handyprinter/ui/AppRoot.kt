@@ -125,7 +125,7 @@ private fun LocalNetworkPermission() {
             text = {
                 Column {
                     Text(
-                        "HandyPrinter only talks to printers on your local network, so it needs the " +
+                        "Handy Printer only talks to printers on your local network, so it needs the " +
                             "\"Nearby devices / local network\" permission. Without it the app can't find or reach any printer.",
                     )
                 }

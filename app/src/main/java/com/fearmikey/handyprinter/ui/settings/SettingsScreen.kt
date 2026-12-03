@@ -86,7 +86,7 @@ fun SettingsScreen(onAddPrinter: () -> Unit, onEditPrinter: (String) -> Unit) {
             }
 
             SectionCard("About") {
-                Text("HandyPrinter $version", style = MaterialTheme.typography.titleSmall)
+                Text("Handy Printer $version", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Free software (GPL-3.0-or-later) for monitoring and controlling 3D printers over your local " +
                         "network. No account, no cloud relay, no analytics: the app only ever talks to the printers " +

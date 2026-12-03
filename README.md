@@ -1,4 +1,4 @@
-# HandyPrinter
+# Handy Printer
 
 A free and open-source Android companion app for Bambu Lab 3D printers that works entirely over your local network. No account, no vendor cloud, no relay servers, no analytics: the app only talks to the printers you add.
 
@@ -55,7 +55,7 @@ Release APKs are built with `scripts/build-release.sh <tag>` from a fresh clone 
 
 ## License
 
-Copyright (C) 2026 the HandyPrinter contributors.
+Copyright (C) 2026 the Handy Printer contributors.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE).
 

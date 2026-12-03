@@ -247,7 +247,7 @@ private fun NoPrinters(onAdd: () -> Unit, modifier: Modifier) {
         Text("No printer yet", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.padding(4.dp))
         Text(
-            "HandyPrinter talks to your printer directly over your local network: no account, " +
+            "Handy Printer talks to your printer directly over your local network: no account, " +
                 "no cloud. Enable LAN Only mode on the printer, then add it here.",
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,

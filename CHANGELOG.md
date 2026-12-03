@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-02
 
 ### Added
 - LAN-only connection to Bambu Lab printers (MQTT over TLS), no account or cloud relay.

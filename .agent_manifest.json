@@ -2,10 +2,11 @@
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
     "last_updated": "2026-12-02",
-    "app_version": "1.0.0 (versionCode 1; not released)"
+    "app_version": "1.0.0 (versionCode 1)"
   },
   "project": {
-    "name": "HandyPrinter",
+    "name": "Handy Printer",
+    "identifier_name": "HandyPrinter (repo, rootProject.name, APK file prefix; no spaces allowed there)",
     "package_name": "com.fearmikey.handyprinter",
     "license": "GPL-3.0-or-later (LICENSE at repo root). Dependencies must be GPLv3-compatible.",
     "distribution_goal": "F-Droid. No Google Play Services, no proprietary/telemetry libraries, no prebuilt binaries checked into the repo.",
