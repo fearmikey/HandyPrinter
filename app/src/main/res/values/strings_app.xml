@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shell, shared widgets, settings, add/edit printer, permission prompt and notifications. -->
+<resources>
+    <!-- Navigation -->
+    <string name="nav_printer">Printer</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Permission rationale -->
+    <string name="permission_local_network_title">Local network access needed</string>
+    <string name="permission_local_network_body">Handy Printer only talks to printers on your local network, so it needs the \"Nearby devices / local network\" permission. Without it the app can\'t find or reach any printer.</string>
+    <string name="permission_open_settings">Open settings</string>
+    <string name="permission_not_now">Not now</string>
+
+    <!-- Shared widgets -->
+    <!-- Preset chip in the value dialog: label, value, unit (e.g. "PLA · 220°C"). -->
+    <string name="common_preset_value">%1$s · %2$d%3$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_printers">Printers</string>
+    <!-- Printer list row: model, host. -->
+    <string name="settings_printer_summary">%1$s · %2$s</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Wallpaper colors</string>
+    <string name="settings_dynamic_color_desc">Use Material You colors from your wallpaper instead of the Handy Printer green.</string>
+    <string name="settings_pure_black">Pure black dark theme</string>
+    <string name="settings_pure_black_desc">True black background in dark mode, easier on OLED screens.</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_background_monitor">Monitor prints in the background</string>
+    <string name="settings_background_monitor_desc">Keeps a local connection while a print runs (shown as an ongoing notification).</string>
+    <string name="settings_notify_finish">Print finished</string>
+    <string name="settings_notify_error">Failures, pauses and printer alerts</string>
+    <string name="settings_controls">Controls</string>
+    <string name="settings_confirm_print_actions">Confirm pause and stop</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_version">Handy Printer %1$s</string>
+    <string name="settings_about_text">Free software (GPL-3.0-or-later) for monitoring and controlling 3D printers over your local network. No account, no cloud relay, no analytics: the app only ever talks to the printers you add.\n\nIndependent project, not affiliated with or endorsed by the printer manufacturer. Product names are used only to describe compatibility.</string>
+    <string name="settings_about_source">Source: github.com/fearmikey/HandyPrinter</string>
+    <string name="settings_temp_presets">Temperature presets</string>
+    <string name="settings_temp_presets_desc">One-tap preheat for nozzle and bed, shown on the Print tab and in the temperature dialogs.</string>
+    <string name="settings_preset_edit">Edit preset</string>
+    <string name="settings_preset_new">New preset</string>
+    <string name="settings_preset_add">Add preset</string>
+    <!-- Preset row: nozzle and bed temperature. -->
+    <string name="settings_preset_summary">Nozzle %1$d °C · Bed %2$d °C</string>
+    <string name="settings_preset_delete">Delete %1$s</string>
+    <string name="settings_presets_reset_title">Reset presets?</string>
+    <string name="settings_presets_reset_text">Your presets are replaced with the defaults (PLA, PETG, ABS, TPU).</string>
+    <string name="settings_preset_name">Name</string>
+    <string name="settings_preset_name_hint">e.g. PLA Silk</string>
+    <string name="settings_preset_nozzle">Nozzle</string>
+    <string name="settings_preset_bed">Bed</string>
+    <!-- Allowed temperature range: min, max. -->
+    <string name="settings_temp_range">%1$d–%2$d °C</string>
+    <string name="settings_unit_celsius">°C</string>
+
+    <!-- Add / edit printer -->
+    <string name="setup_title_edit">Edit printer</string>
+    <string name="setup_remove_printer">Remove printer</string>
+    <string name="setup_discovered_title">Printers on this network</string>
+    <string name="setup_scan">Scan</string>
+    <string name="setup_scanning">Listening for printer announcements… Printers announce themselves every few seconds.</string>
+    <string name="setup_none_found">No printers found. You can still enter the IP address below.</string>
+    <string name="setup_connection">Connection</string>
+    <string name="setup_name">Name</string>
+    <string name="setup_ip">IP address</string>
+    <string name="setup_ip_placeholder" translatable="false">192.168.1.50</string>
+    <string name="setup_ip_invalid">Enter an IPv4 address like 192.168.1.50 (or a host name)</string>
+    <string name="setup_ip_hint">Shown on the printer under Network settings</string>
+    <string name="setup_access_code">Access code</string>
+    <string name="setup_access_code_length">Access codes are usually 8 characters</string>
+    <string name="setup_access_code_hint">Shown next to LAN Only mode</string>
+    <!-- Typed characters out of the usual 8. -->
+    <string name="setup_access_code_counter">%1$d/8</string>
+    <string name="setup_show_code">Show code</string>
+    <string name="setup_serial">Serial number (optional)</string>
+    <string name="setup_serial_hint">Read from the printer\'s certificate if left empty</string>
+    <string name="setup_testing">Testing connection…</string>
+    <string name="setup_test_and_save">Test connection &amp; save</string>
+    <string name="setup_howto_title">How to enable LAN access</string>
+    <string name="setup_step_1">On the printer\'s screen open Settings → Network (WLAN).</string>
+    <string name="setup_step_2">Turn on LAN Only mode. The printer then stops using the vendor cloud.</string>
+    <string name="setup_step_3">Note the IP address and the access code shown there.</string>
+    <string name="setup_step_4">Newer firmware also has a Developer mode toggle next to LAN Only mode; turn it on so third-party apps may control the printer.</string>
+    <string name="setup_privacy_note">Everything stays on your network: status over MQTT (port 8883), files over FTPS (990), camera on 322 or 6000, all TLS-encrypted. The printer\'s certificate is pinned on first connect.</string>
+    <string name="setup_remove_title">Remove printer?</string>
+    <string name="setup_remove_text">%1$s and its access code are removed from this device.</string>
+    <!-- Discovered printer row: model, host. -->
+    <string name="setup_discovered_summary">%1$s · %2$s</string>
+    <string name="setup_mode_lan">LAN only mode</string>
+    <string name="setup_mode_cloud">Cloud mode: enable LAN only</string>
+    <string name="setup_selected">Selected</string>
+    <string name="setup_model">Model: %1$s</string>
+    <string name="setup_model_auto">auto-detect</string>
+    <string name="setup_model_other">Other / auto-detect</string>
+    <string name="setup_camera">Camera: %1$s</string>
+    <string name="setup_error_discovery">Discovery failed: %1$s</string>
+    <string name="setup_error_no_host">Enter the printer\'s IP address</string>
+    <string name="setup_error_no_code">Enter the access code shown on the printer</string>
+    <string name="setup_warning_cert_changed">Warning: this printer\'s certificate differs from the pinned one. Saved anyway; confirm the new certificate on the printer screen.</string>
+
+    <!-- Notifications (channel names are in strings.xml) -->
+    <string name="notif_monitoring_title">Monitoring printers</string>
+    <string name="notif_connecting">Connecting to printers…</string>
+    <string name="notif_no_active_prints">No active prints</string>
+    <!-- Used when the job has no name. -->
+    <string name="notif_task_default">Print</string>
+    <string name="notif_finished_title">%1$s: print finished</string>
+    <string name="notif_finished_text">%1$s completed.</string>
+    <string name="notif_failed_title">%1$s: print failed</string>
+    <string name="notif_error_code">Error %1$s</string>
+    <string name="notif_paused_title">%1$s: print paused</string>
+    <string name="notif_paused_text">%1$s was paused.</string>
+    <string name="notif_alert_title">%1$s: printer alert</string>
+    <!-- HMS alert line: severity, module, code. -->
+    <string name="notif_hms_line">%1$s · %2$s · HMS %3$s</string>
+    <!-- Ongoing notification title: printer name, state, percent. -->
+    <string name="notif_ongoing_title">%1$s: %2$s %3$d%%</string>
+    <!-- Remaining print time, e.g. "1h 5m left". -->
+    <string name="notif_time_left">%1$s left</string>
+    <!-- Appended after the first active print when several printers are printing. -->
+    <plurals name="notif_more_prints">
+        <item quantity="one">(+%d more)</item>
+        <item quantity="other">(+%d more)</item>
+    </plurals>
+</resources>

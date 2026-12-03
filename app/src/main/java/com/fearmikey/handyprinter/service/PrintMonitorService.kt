@@ -16,6 +16,7 @@ import com.fearmikey.handyprinter.appContainer
 import com.fearmikey.handyprinter.printer.GcodeState
 import com.fearmikey.handyprinter.printer.PrinterConnection
 import com.fearmikey.handyprinter.printer.PrinterState
+import com.fearmikey.handyprinter.ui.common.formatMinutes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -33,7 +34,7 @@ class PrintMonitorService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        startInForeground(buildOngoing("Connecting to printers…", null))
+        startInForeground(buildOngoing(getString(R.string.notif_monitoring_title), getString(R.string.notif_connecting), null))
         if (monitorJob == null) monitorJob = lifecycleScope.launch { monitor() }
         return START_NOT_STICKY
     }
@@ -83,37 +84,40 @@ class PrintMonitorService : LifecycleService() {
         val settings = appContainer.store.settings.value
         val name = c.config.name
         val notifId = 1000 + (id.hashCode() and 0xFFFF)
-        val task = s.taskName.ifBlank { "Print" }
+        val task = s.taskName.ifBlank { getString(R.string.notif_task_default) }
         if (prev.gcodeState != s.gcodeState) {
             when (s.gcodeState) {
                 GcodeState.FINISH -> if (settings.notifyOnFinish && prev.gcodeState.isActive)
-                    Notifications.postEvent(this, notifId, "$name: print finished", "$task completed.")
+                    Notifications.postEvent(this, notifId, getString(R.string.notif_finished_title, name), getString(R.string.notif_finished_text, task))
                 GcodeState.FAILED -> if (settings.notifyOnError)
-                    Notifications.postEvent(this, notifId, "$name: print failed",
-                        listOfNotNull(task, s.printErrorFormatted?.let { "Error $it" }).joinToString(" · "))
+                    Notifications.postEvent(this, notifId, getString(R.string.notif_failed_title, name),
+                        listOfNotNull(task, s.printErrorFormatted?.let { getString(R.string.notif_error_code, it) }).joinToString(" · "))
                 GcodeState.PAUSE -> if (settings.notifyOnError)
-                    Notifications.postEvent(this, notifId, "$name: print paused",
-                        s.stageLabel ?: "$task was paused.")
+                    Notifications.postEvent(this, notifId, getString(R.string.notif_paused_title, name),
+                        s.stageLabelRes?.let { getString(it) } ?: getString(R.string.notif_paused_text, task))
                 else -> Unit
             }
         }
         val newSerious = s.hms.filter { (it.code shr 16) in 1..2 } - prev.hms.toSet()
         if (settings.notifyOnError && newSerious.isNotEmpty()) {
             Notifications.postEvent(
-                this, notifId + 1, "$name: printer alert",
-                newSerious.joinToString("\n") { "${it.severity} · ${it.module} · HMS ${it.formatted}" },
+                this, notifId + 1, getString(R.string.notif_alert_title, name),
+                newSerious.joinToString("\n") { getString(R.string.notif_hms_line, it.severity, it.module, it.formatted) },
             )
         }
     }
 
     private fun updateOngoing(active: List<Pair<String, PrinterState>>) {
         val n = if (active.isEmpty()) {
-            buildOngoing("No active prints", null)
+            buildOngoing(getString(R.string.notif_monitoring_title), getString(R.string.notif_no_active_prints), null)
         } else {
             val (name, s) = active.first()
-            val more = if (active.size > 1) " (+${active.size - 1} more)" else ""
-            val eta = if (s.remainingMinutes > 0) " · ${formatMinutes(s.remainingMinutes)} left" else ""
-            buildOngoing("$name: ${s.gcodeState.label} ${s.progress}%$eta$more", s.progress)
+            val more = if (active.size > 1) {
+                " " + resources.getQuantityString(R.plurals.notif_more_prints, active.size - 1, active.size - 1)
+            } else ""
+            val eta = if (s.remainingMinutes > 0) getString(R.string.notif_time_left, formatMinutes(resources, s.remainingMinutes)) else null
+            val detail = listOfNotNull(s.taskName.ifBlank { null }, eta).joinToString(" · ")
+            buildOngoing(getString(R.string.notif_ongoing_title, name, getString(s.gcodeState.labelRes), s.progress), detail + more, s.progress)
         }
         if (Notifications.canPost(this)) {
             try {
@@ -123,10 +127,12 @@ class PrintMonitorService : LifecycleService() {
         }
     }
 
-    private fun buildOngoing(text: String, progress: Int?): Notification =
+    // The status goes in the title: collapsed notifications with a progress bar can drop the
+    // content text, and the app name is already shown in the header.
+    private fun buildOngoing(title: String, text: String, progress: Int?): Notification =
         NotificationCompat.Builder(this, Notifications.CHANNEL_MONITOR)
             .setSmallIcon(R.drawable.ic_stat_printer)
-            .setContentTitle(getString(R.string.app_name))
+            .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -148,10 +154,4 @@ class PrintMonitorService : LifecycleService() {
             ContextCompat.startForegroundService(context, Intent(context, PrintMonitorService::class.java))
         }
     }
-}
-
-fun formatMinutes(min: Int): String {
-    val h = min / 60
-    val m = min % 60
-    return if (h > 0) "${h}h ${m}m" else "${m}m"
 }

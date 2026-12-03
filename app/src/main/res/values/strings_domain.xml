@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Labels for printer-domain enums (job state, speed, print stages, camera mode). -->
+<resources>
+    <string name="gcode_state_idle">Idle</string>
+    <string name="gcode_state_prepare">Preparing</string>
+    <string name="gcode_state_slicing">Slicing</string>
+    <string name="gcode_state_running">Printing</string>
+    <string name="gcode_state_pause">Paused</string>
+    <string name="gcode_state_finish">Finished</string>
+    <string name="gcode_state_failed">Failed</string>
+    <string name="gcode_state_unknown">Unknown</string>
+
+    <string name="speed_silent">Silent</string>
+    <string name="speed_standard">Standard</string>
+    <string name="speed_sport">Sport</string>
+    <string name="speed_ludicrous">Ludicrous</string>
+
+    <string name="camera_mode_auto">Automatic</string>
+    <string name="camera_mode_rtsps">RTSP over TLS (X1 / H2 series)</string>
+    <string name="camera_mode_jpeg">JPEG stream (P1 / A1 series)</string>
+    <string name="camera_mode_off">Off</string>
+
+    <string name="stage_0">Printing</string>
+    <string name="stage_1">Auto bed leveling</string>
+    <string name="stage_2">Heatbed preheating</string>
+    <string name="stage_3">Vibration compensation</string>
+    <string name="stage_4">Changing filament</string>
+    <string name="stage_5">M400 pause</string>
+    <string name="stage_6">Paused: filament runout</string>
+    <string name="stage_7">Heating hotend</string>
+    <string name="stage_8">Calibrating extrusion</string>
+    <string name="stage_9">Scanning bed surface</string>
+    <string name="stage_10">Inspecting first layer</string>
+    <string name="stage_11">Identifying build plate</string>
+    <string name="stage_12">Calibrating micro lidar</string>
+    <string name="stage_13">Homing toolhead</string>
+    <string name="stage_14">Cleaning nozzle tip</string>
+    <string name="stage_15">Checking extruder temperature</string>
+    <string name="stage_16">Paused by user</string>
+    <string name="stage_17">Paused: front cover falling</string>
+    <string name="stage_19">Calibrating extrusion flow</string>
+    <string name="stage_20">Paused: nozzle temperature malfunction</string>
+    <string name="stage_21">Paused: heatbed temperature malfunction</string>
+    <string name="stage_22">Unloading filament</string>
+    <string name="stage_23">Paused: skipped step</string>
+    <string name="stage_24">Loading filament</string>
+    <string name="stage_25">Calibrating motor noise</string>
+    <string name="stage_26">Paused: AMS lost</string>
+    <string name="stage_27">Paused: low heatbreak fan speed</string>
+    <string name="stage_28">Paused: chamber temperature control error</string>
+    <string name="stage_29">Cooling chamber</string>
+    <string name="stage_30">Paused by G-code</string>
+    <string name="stage_31">Motor noise showoff</string>
+    <string name="stage_32">Paused: nozzle filament covered</string>
+    <string name="stage_33">Paused: cutter error</string>
+    <string name="stage_34">Paused: first layer error</string>
+    <string name="stage_35">Paused: nozzle clog</string>
+</resources>

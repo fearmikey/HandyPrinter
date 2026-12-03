@@ -2,18 +2,24 @@ package com.fearmikey.handyprinter.ui.files
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,30 +30,47 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Scale
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -56,6 +79,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,22 +95,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.files.ProjectInfo
 import com.fearmikey.handyprinter.net.RemoteFile
 import com.fearmikey.handyprinter.printer.PrinterState
 import com.fearmikey.handyprinter.printer.Tray
-import com.fearmikey.handyprinter.service.formatMinutes
 import com.fearmikey.handyprinter.ui.common.ConfirmDialog
+import com.fearmikey.handyprinter.ui.common.EmptyState
+import com.fearmikey.handyprinter.ui.common.IconBadge
 import com.fearmikey.handyprinter.ui.common.formatBytes
+import com.fearmikey.handyprinter.ui.common.formatMinutes
 import com.fearmikey.handyprinter.ui.common.parseRgba
+import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilesScreen(vm: FilesViewModel = viewModel()) {
+fun FilesScreen(vm: FilesViewModel = viewModel(), onAddPrinter: () -> Unit = {}) {
     val printer by vm.printer.collectAsState()
     val dir by vm.dir.collectAsState()
     val files by vm.files.collectAsState()
@@ -100,8 +134,9 @@ fun FilesScreen(vm: FilesViewModel = viewModel()) {
     var confirmDelete by remember { mutableStateOf<RemoteFile?>(null) }
     var printAfterUpload by remember { mutableStateOf(false) }
     var showUploadOptions by remember { mutableStateOf(false) }
+    var showFindModels by remember { mutableStateOf(false) }
 
-    LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(vm) { vm.messages.collectLatest { snackbar.showSnackbar(it) } }
 
     val createDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val f = pendingDownload
@@ -117,18 +152,21 @@ fun FilesScreen(vm: FilesViewModel = viewModel()) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Printer storage")
+                        Text(stringResource(R.string.files_title))
                         Text(
-                            printer?.name ?: "No printer",
+                            printer?.name ?: stringResource(R.string.no_printer),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
                 navigationIcon = {
-                    if (dir != "/") IconButton(onClick = vm::up) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Up") }
+                    if (dir != "/") IconButton(onClick = vm::up) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.files_up)) }
                 },
-                actions = { IconButton(onClick = vm::refresh) { Icon(Icons.Default.Refresh, "Refresh") } },
+                actions = {
+                    IconButton(onClick = { showFindModels = true }) { Icon(Icons.Default.TravelExplore, stringResource(R.string.find_models_title)) }
+                    if (printer != null) IconButton(onClick = vm::refresh) { Icon(Icons.Default.Refresh, stringResource(R.string.action_refresh)) }
+                },
             )
         },
         floatingActionButton = {
@@ -136,7 +174,7 @@ fun FilesScreen(vm: FilesViewModel = viewModel()) {
                 ExtendedFloatingActionButton(
                     onClick = { showUploadOptions = true },
                     icon = { Icon(Icons.Default.Upload, null) },
-                    text = { Text("Upload") },
+                    text = { Text(stringResource(R.string.action_upload)) },
                 )
             }
         },
@@ -144,7 +182,17 @@ fun FilesScreen(vm: FilesViewModel = viewModel()) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (printer == null) {
-                Text("Add a printer first.", Modifier.padding(24.dp))
+                EmptyState(
+                    icon = Icons.Default.FolderOpen,
+                    title = stringResource(R.string.files_no_printer_title),
+                    message = stringResource(R.string.files_no_printer_message),
+                ) {
+                    Button(onClick = onAddPrinter, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Default.Add, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.action_add_printer))
+                    }
+                }
                 return@Column
             }
             Row(
@@ -152,36 +200,27 @@ fun FilesScreen(vm: FilesViewModel = viewModel()) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilesViewModel.QUICK_DIRS.forEach { (path, label) ->
-                    FilterChip(selected = dir == path, onClick = { vm.open(path) }, label = { Text(label) })
+                    FilterChip(selected = dir == path, onClick = { vm.open(path) }, label = { Text(stringResource(label)) })
                 }
             }
-            Text(
-                dir,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-            transfer?.let { t ->
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Text(t.label, style = MaterialTheme.typography.bodySmall)
-                    if (t.total > 0) LinearProgressIndicator(progress = { (t.bytes.toFloat() / t.total).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
+            Breadcrumbs(dir, onOpen = vm::open)
+            AnimatedVisibility(transfer != null) {
+                transfer?.let { t -> TransferCard(t.label, t.bytes, t.total) }
             }
             PullToRefreshBox(isRefreshing = loading, onRefresh = vm::refresh, modifier = Modifier.weight(1f)) {
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
                     error?.let { e ->
-                        item {
-                            Text(
-                                "Storage unavailable: $e",
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        }
+                        item { ErrorCard(e, onRetry = vm::refresh) }
                     }
                     if (!loading && error == null && files.isEmpty()) {
-                        item { Text("This folder is empty.", Modifier.padding(16.dp)) }
+                        item {
+                            EmptyState(
+                                icon = Icons.Default.FolderOpen,
+                                title = stringResource(R.string.files_empty_title),
+                                message = stringResource(R.string.files_empty_message),
+                                modifier = Modifier.fillParentMaxSize(),
+                            )
+                        }
                     }
                     items(files, key = { it.path }) { f ->
                         FileRow(
@@ -191,7 +230,6 @@ fun FilesScreen(vm: FilesViewModel = viewModel()) {
                             onDownload = { pendingDownload = f; createDoc.launch(f.name) },
                             onDelete = { confirmDelete = f },
                         )
-                        HorizontalDivider()
                     }
                 }
             }
@@ -201,14 +239,22 @@ fun FilesScreen(vm: FilesViewModel = viewModel()) {
     if (showUploadOptions) {
         AlertDialog(
             onDismissRequest = { showUploadOptions = false },
-            title = { Text("Upload to $dir") },
+            icon = { Icon(Icons.Default.Upload, null) },
+            title = {
+                val storage = stringResource(R.string.files_dir_storage)
+                Text(stringResource(R.string.files_upload_title, dir.trimEnd('/').substringAfterLast('/').ifEmpty { storage }))
+            },
             text = {
                 Column {
-                    Text("Pick a sliced .3mf or .gcode file. It is sent straight to the printer over your network.")
+                    Text(stringResource(R.string.files_upload_message))
                     Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = printAfterUpload, onCheckedChange = { printAfterUpload = it })
-                        Text("Print after upload")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                            .clickable { printAfterUpload = !printAfterUpload },
+                    ) {
+                        Checkbox(checked = printAfterUpload, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+                        Text(stringResource(R.string.files_upload_print_after))
                     }
                 }
             },
@@ -216,18 +262,122 @@ fun FilesScreen(vm: FilesViewModel = viewModel()) {
                 TextButton(onClick = {
                     showUploadOptions = false
                     openDoc.launch(arrayOf("*/*"))
-                }) { Text("Choose file") }
+                }) { Text(stringResource(R.string.files_upload_choose_file)) }
             },
-            dismissButton = { TextButton(onClick = { showUploadOptions = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showUploadOptions = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 
     confirmDelete?.let { f ->
-        ConfirmDialog("Delete ${f.name}?", "The file is removed from the printer's storage.", "Delete",
-            onConfirm = { vm.delete(f) }, onDismiss = { confirmDelete = null })
+        ConfirmDialog(
+            stringResource(R.string.files_delete_title, f.name),
+            stringResource(R.string.files_delete_message),
+            stringResource(R.string.action_delete),
+            onConfirm = { vm.delete(f) }, onDismiss = { confirmDelete = null }, icon = Icons.Default.Delete, destructive = true)
     }
 
-    printRequest?.let { req -> PrintDialog(req, state, vm) }
+    if (showFindModels) FindModelsDialog(onDismiss = { showFindModels = false })
+
+    printRequest?.let { req -> PrintSheet(req, state, vm) }
+}
+
+/** Tappable path: Storage › model › sub. */
+@Composable
+private fun Breadcrumbs(dir: String, onOpen: (String) -> Unit) {
+    val parts = dir.trim('/').split('/').filter { it.isNotEmpty() }
+    val crumbs = listOf("/" to stringResource(R.string.files_dir_storage)) + parts.indices.map { i -> "/" + parts.take(i + 1).joinToString("/") to parts[i] }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        crumbs.forEachIndexed { i, (path, label) ->
+            val last = i == crumbs.lastIndex
+            if (i > 0) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(
+                onClick = { onOpen(path) },
+                enabled = !last,
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                colors = ButtonDefaults.textButtonColors(disabledContentColor = MaterialTheme.colorScheme.onSurface),
+            ) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+private fun TransferCard(label: String, bytes: Long, total: Long) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (total > 0) {
+                    Text(
+                        stringResource(R.string.files_transfer_percent, (bytes * 100 / total).coerceIn(0, 100).toInt()),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+            if (total > 0) {
+                LinearProgressIndicator(
+                    progress = { (bytes.toFloat() / total).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    strokeCap = StrokeCap.Round,
+                )
+                Text(
+                    stringResource(R.string.files_transfer_progress, formatBytes(bytes), formatBytes(total)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorCard(message: String, onRetry: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(12.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.CloudOff, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.files_storage_unavailable), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(start = 36.dp, top = 4.dp, end = 8.dp),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    onClick = onRetry,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                ) { Text(stringResource(R.string.action_retry)) }
+            }
+        }
+    }
 }
 
 private fun isPrintable(f: RemoteFile) =
@@ -242,39 +392,46 @@ private fun FileRow(
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val icon = when {
-        f.isDirectory -> Icons.Default.Folder
-        f.name.endsWith(".3mf", true) -> Icons.Default.ViewInAr
-        f.name.endsWith(".mp4", true) || f.name.endsWith(".avi", true) -> Icons.Default.Movie
-        else -> Icons.AutoMirrored.Filled.InsertDriveFile
+    val scheme = MaterialTheme.colorScheme
+    data class Kind(val icon: ImageVector, val tint: Color, val container: Color)
+    val kind = when {
+        f.isDirectory -> Kind(Icons.Default.Folder, scheme.onSecondaryContainer, scheme.secondaryContainer)
+        f.name.endsWith(".3mf", true) -> Kind(Icons.Default.ViewInAr, scheme.onPrimaryContainer, scheme.primaryContainer)
+        f.name.endsWith(".gcode", true) -> Kind(Icons.Default.Description, scheme.onPrimaryContainer, scheme.primaryContainer)
+        f.name.endsWith(".mp4", true) || f.name.endsWith(".avi", true) ->
+            Kind(Icons.Default.Movie, scheme.onTertiaryContainer, scheme.tertiaryContainer)
+        else -> Kind(Icons.AutoMirrored.Filled.InsertDriveFile, scheme.onSurfaceVariant, scheme.surfaceContainerHighest)
     }
     ListItem(
-        modifier = Modifier.clickable(onClick = onOpen),
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+        modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onOpen),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = { IconBadge(kind.icon, size = 40.dp, tint = kind.tint, container = kind.container) },
         headlineContent = { Text(f.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
-            if (!f.isDirectory) Text("${formatBytes(f.size)} · ${f.modified}")
+            if (!f.isDirectory) Text(stringResource(R.string.files_row_details, formatBytes(f.size), f.modified))
         },
         trailingContent = {
-            if (!f.isDirectory) {
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (isPrintable(f)) DropdownMenuItem(
-                            text = { Text("Print") },
-                            leadingIcon = { Icon(Icons.Default.Print, null) },
-                            onClick = { menu = false; onPrint() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Download") },
-                            leadingIcon = { Icon(Icons.Default.Download, null) },
-                            onClick = { menu = false; onDownload() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete") },
-                            leadingIcon = { Icon(Icons.Default.Delete, null) },
-                            onClick = { menu = false; onDelete() },
-                        )
+            if (f.isDirectory) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isPrintable(f)) {
+                        FilledTonalIconButton(onClick = onPrint) { Icon(Icons.Default.Print, stringResource(R.string.files_print_file, f.name)) }
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more_options)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_download)) },
+                                leadingIcon = { Icon(Icons.Default.Download, null) },
+                                onClick = { menu = false; onDownload() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                                onClick = { menu = false; onDelete() },
+                            )
+                        }
                     }
                 }
             }
@@ -282,55 +439,93 @@ private fun FileRow(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PrintDialog(req: PrintRequest, state: PrinterState, vm: FilesViewModel) {
+private fun PrintSheet(req: PrintRequest, state: PrinterState, vm: FilesViewModel) {
     val project = req.project
     var plate by remember(project) { mutableIntStateOf(project?.plates?.firstOrNull()?.index ?: 1) }
     val hasAms = state.ams.units.isNotEmpty()
-    var useAms by remember(project) { mutableStateOf(hasAms) }
+    // Keyed on hasAms too: if the printer's report arrives after the sheet opens, re-suggest.
+    var useAms by remember(project, hasAms) { mutableStateOf(hasAms) }
     var bedLeveling by remember { mutableStateOf(true) }
     var flowCali by remember { mutableStateOf(false) }
     var vibrationCali by remember { mutableStateOf(false) }
     var timelapse by remember { mutableStateOf(false) }
-    val mapping: SnapshotStateList<Int> = remember(project, plate) {
+    val mapping: SnapshotStateList<Int> = remember(project, plate, hasAms) {
         (project?.let { vm.suggestMapping(it, plate, state) } ?: emptyList()).toMutableStateList()
     }
     val busy = state.gcodeState.isActive
+    val unsliced = project?.sliced == false
+    val sheet = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
 
-    AlertDialog(
-        onDismissRequest = vm::dismissPrint,
-        title = { Text(req.file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when {
-                    req.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(24.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text("Reading project…")
-                    }
-                    req.error != null -> Text("Couldn't read the project: ${req.error}", color = MaterialTheme.colorScheme.error)
+    ModalBottomSheet(onDismissRequest = vm::dismissPrint, sheetState = sheet) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(req.file.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            when {
+                req.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.print_sheet_reading))
                 }
-                if (busy) Text("The printer is busy with another job.", color = MaterialTheme.colorScheme.error)
-                if (project != null) ProjectSection(project, plate, { plate = it }, state, useAms, mapping)
-                if (!req.file.name.endsWith(".gcode", true)) {
-                    if (hasAms) OptionRow("Use AMS", useAms) { useAms = it }
-                    OptionRow("Bed leveling", bedLeveling) { bedLeveling = it }
-                    OptionRow("Flow calibration", flowCali) { flowCali = it }
-                    OptionRow("Vibration calibration", vibrationCali) { vibrationCali = it }
-                    OptionRow("Timelapse", timelapse) { timelapse = it }
+                req.error != null -> SheetWarning(stringResource(R.string.print_sheet_read_error, req.error))
+            }
+            if (busy) SheetWarning(stringResource(R.string.print_sheet_busy))
+            if (unsliced) {
+                SheetWarning(stringResource(R.string.print_sheet_unsliced))
+            }
+            if (project != null) ProjectSection(project, plate, { plate = it }, state, useAms, mapping)
+            if (!req.file.name.endsWith(".gcode", true)) {
+                Text(stringResource(R.string.print_sheet_options), style = MaterialTheme.typography.titleSmall)
+                Column(
+                    Modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    if (hasAms) OptionRow(stringResource(R.string.print_sheet_use_ams), useAms) { useAms = it }
+                    OptionRow(stringResource(R.string.print_sheet_bed_leveling), bedLeveling) { bedLeveling = it }
+                    OptionRow(stringResource(R.string.print_sheet_flow_calibration), flowCali) { flowCali = it }
+                    OptionRow(stringResource(R.string.print_sheet_vibration_calibration), vibrationCali) { vibrationCali = it }
+                    OptionRow(stringResource(R.string.print_sheet_timelapse), timelapse) { timelapse = it }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !req.loading && !busy,
-                onClick = {
-                    vm.startPrint(req.file, plate, useAms, mapping.toList(), bedLeveling, flowCali, vibrationCali, timelapse)
-                },
-            ) { Text("Print") }
-        },
-        dismissButton = { TextButton(onClick = vm::dismissPrint) { Text("Cancel") } },
-    )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
+                OutlinedButton(onClick = vm::dismissPrint, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.action_cancel)) }
+                Button(
+                    enabled = !req.loading && !busy && !unsliced,
+                    onClick = {
+                        vm.startPrint(req.file, plate, useAms, mapping.toList(), bedLeveling, flowCali, vibrationCali, timelapse)
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Default.Print, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.action_print))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetWarning(text: String) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.errorContainer)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+    }
 }
 
 @Composable
@@ -345,58 +540,82 @@ private fun ProjectSection(
     val p = project.plates.firstOrNull { it.index == plate }
     p?.thumbnail?.let {
         Image(
-            it.asImageBitmap(), "Plate preview",
-            Modifier.fillMaxWidth().height(160.dp).clip(MaterialTheme.shapes.medium)
+            it.asImageBitmap(), stringResource(R.string.print_sheet_plate_preview),
+            Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentScale = ContentScale.Fit,
         )
     }
     if (project.plates.size > 1) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             project.plates.forEach { pl ->
-                FilterChip(selected = pl.index == plate, onClick = { onPlate(pl.index) }, label = { Text("Plate ${pl.index}") })
+                FilterChip(selected = pl.index == plate, onClick = { onPlate(pl.index) }, label = { Text(stringResource(R.string.print_sheet_plate, pl.index)) })
             }
         }
     }
     if (p != null && (p.predictionSeconds > 0 || p.weightGrams > 0)) {
-        Text(
-            listOfNotNull(
-                p.predictionSeconds.takeIf { it > 0 }?.let { "≈ ${formatMinutes(it / 60)}" },
-                p.weightGrams.takeIf { it > 0 }?.let { "%.1f g".format(it) },
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            p.predictionSeconds.takeIf { it > 0 }?.let { StatPill(Icons.Default.Schedule, stringResource(R.string.print_sheet_duration, formatMinutes(it / 60))) }
+            p.weightGrams.takeIf { it > 0 }?.let { StatPill(Icons.Default.Scale, stringResource(R.string.print_sheet_weight, it)) }
+        }
     }
     if (useAms && p != null && p.filaments.isNotEmpty()) {
-        Text("Filament mapping", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.print_sheet_filament_mapping), style = MaterialTheme.typography.titleSmall)
         val trays = state.ams.units.flatMap { it.trays }.filterNot { it.isEmpty } +
             listOfNotNull(state.ams.external?.takeUnless { it.isEmpty })
-        p.filaments.forEach { f ->
-            val idx = f.id - 1
-            if (idx !in mapping.indices) return@forEach
-            MappingRow(f.type, f.color, mapping[idx], trays) { mapping[idx] = it }
+        Column(
+            Modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            p.filaments.forEach { f ->
+                val idx = f.id - 1
+                if (idx !in mapping.indices) return@forEach
+                MappingRow(f.type, f.color, mapping[idx], trays) { mapping[idx] = it }
+            }
         }
+    }
+}
+
+@Composable
+private fun StatPill(icon: ImageVector, text: String) {
+    Row(
+        Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 @Composable
 private fun MappingRow(type: String, color: String, selected: Int, trays: List<Tray>, onSelect: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Swatch(color)
-        Spacer(Modifier.width(6.dp))
-        Text(type, Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium)
-        Text("→", Modifier.padding(horizontal = 6.dp))
-        Box {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+        Swatch(color, 22)
+        Spacer(Modifier.width(8.dp))
+        Text(type, Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(horizontal = 8.dp).size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(Modifier.weight(1f)) {
             val current = trays.firstOrNull { it.globalIndex == selected }
-            TextButton(onClick = { open = true }) {
-                current?.let { Swatch(it.color); Spacer(Modifier.width(6.dp)) }
-                Text(current?.let { trayLabel(it) } ?: "Choose")
+            OutlinedButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.fillMaxWidth()) {
+                current?.let { Swatch(it.color, 18); Spacer(Modifier.width(8.dp)) }
+                Text(
+                    current?.let { stringResource(R.string.print_sheet_tray_with_type, trayLabel(it), it.type) }
+                        ?: stringResource(R.string.print_sheet_choose_slot),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 trays.forEach { t ->
                     DropdownMenuItem(
-                        text = { Text("${trayLabel(t)} · ${t.type}") },
-                        leadingIcon = { Swatch(t.color) },
+                        text = { Text(stringResource(R.string.print_sheet_tray_with_type, trayLabel(t), t.type)) },
+                        leadingIcon = { Swatch(t.color, 18) },
                         onClick = { onSelect(t.globalIndex); open = false },
                     )
                 }
@@ -405,18 +624,27 @@ private fun MappingRow(type: String, color: String, selected: Int, trays: List<T
     }
 }
 
-private fun trayLabel(t: Tray) =
-    if (t.amsId == Tray.EXTERNAL_AMS_ID) "External" else "AMS ${t.amsId + 1}-${'A' + t.trayId}"
+@Composable
+private fun trayLabel(t: Tray): String =
+    if (t.amsId == Tray.EXTERNAL_AMS_ID) stringResource(R.string.print_sheet_tray_external)
+    else stringResource(R.string.print_sheet_tray_ams, t.amsId + 1, ('A' + t.trayId).toString())
 
 @Composable
-private fun Swatch(hex: String) {
-    Box(Modifier.size(16.dp).clip(CircleShape).background(Color(parseRgba(hex.removePrefix("#").let { if (it.length == 6) it + "FF" else it }))))
+private fun Swatch(hex: String, sizeDp: Int = 16) {
+    Box(
+        Modifier.size(sizeDp.dp).clip(CircleShape)
+            .background(Color(parseRgba(hex.removePrefix("#").let { if (it.length == 6) it + "FF" else it })))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+    )
 }
 
 @Composable
 private fun OptionRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+    ) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

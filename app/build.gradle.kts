@@ -13,8 +13,8 @@ android {
         applicationId = "com.fearmikey.handyprinter"
         minSdk = 26            // must be >= 24: the release is signed with v2+v3 only
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
     }
 
@@ -51,6 +51,8 @@ tasks.whenTaskAdded {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    // Branded launch screen on all API levels (Apache-2.0, Google Maven)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

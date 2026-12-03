@@ -8,11 +8,29 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Print
@@ -21,11 +39,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,63 +54,144 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
+import com.fearmikey.handyprinter.R
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fearmikey.handyprinter.ui.files.FilesScreen
+import com.fearmikey.handyprinter.ui.files.FilesViewModel
 import com.fearmikey.handyprinter.ui.printer.PrinterScreen
+import com.fearmikey.handyprinter.ui.send.SendFileViewModel
+import com.fearmikey.handyprinter.ui.send.SendToPrinterScreen
 import com.fearmikey.handyprinter.ui.settings.SettingsScreen
 import com.fearmikey.handyprinter.ui.setup.AddPrinterScreen
 
-private enum class Tab(val label: String) { PRINTER("Printer"), FILES("Files"), SETTINGS("Settings") }
+private enum class Tab(@StringRes val label: Int) {
+    PRINTER(R.string.nav_printer), FILES(R.string.nav_files), SETTINGS(R.string.nav_settings)
+}
 
 /**
  * Bottom-navigation shell. Full-screen routes (add/edit printer) sit on top as a tiny back stack
- * of strings ("add", "edit:<id>") kept in saved state.
+ * of strings ("add", "edit:<id>") kept in saved state. A file opened with / shared to the app
+ * ([SendFileViewModel.files]) shows the send-to-printer screen above the tabs.
  */
 @Composable
-fun AppRoot() {
+fun AppRoot(
+    sendVm: SendFileViewModel = viewModel(),
+    filesVm: FilesViewModel = viewModel(),
+) {
     var tab by rememberSaveable { mutableStateOf(Tab.PRINTER) }
     var route by rememberSaveable { mutableStateOf<String?>(null) }
+    val incoming by sendVm.files.collectAsState()
 
     LocalNetworkPermission()
 
-    val r = route
-    if (r != null) {
-        BackHandler { route = null }
-        AddPrinterScreen(editId = r.removePrefix("edit:").takeIf { r.startsWith("edit:") }, onDone = { route = null })
-        return
+    LaunchedEffect(sendVm) {
+        sendVm.uploaded.collect { u ->
+            filesVm.reveal(u.printerId, u.dir, u.file, u.project, u.print)
+            tab = Tab.FILES
+        }
     }
 
     val openAdd = { route = "add" }
     val openEdit = { id: String -> route = "edit:$id" }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { tab = t },
-                        icon = {
-                            Icon(
-                                when (t) {
-                                    Tab.PRINTER -> Icons.Default.Print
-                                    Tab.FILES -> Icons.Default.Folder
-                                    Tab.SETTINGS -> Icons.Default.Settings
-                                },
-                                null,
-                            )
-                        },
-                        label = { Text(t.label) },
-                    )
-                }
-            }
+    // Full-screen routes slide in over the tabs and back out again.
+    val screen = route ?: if (incoming.isNotEmpty()) SEND else MAIN
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = {
+            val forward = targetState != MAIN
+            (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { w -> if (forward) w / 6 else -w / 6 })
+                .togetherWith(fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { w -> if (forward) -w / 6 else w / 6 })
         },
-    ) { padding ->
-        Box(Modifier.padding(bottom = padding.calculateBottomPadding()).consumeWindowInsets(padding).fillMaxSize()) {
-            when (tab) {
-                Tab.PRINTER -> PrinterScreen(onAddPrinter = openAdd, onEditPrinter = openEdit)
-                Tab.FILES -> FilesScreen()
-                Tab.SETTINGS -> SettingsScreen(onAddPrinter = openAdd, onEditPrinter = openEdit)
+        label = "route",
+    ) { s ->
+        when {
+            s == MAIN -> MainTabs(tab, { tab = it }, filesVm, openAdd, openEdit)
+            s == SEND -> {
+                BackHandler { sendVm.dismiss() }
+                SendToPrinterScreen(sendVm, onAddPrinter = openAdd)
+            }
+            else -> {
+                BackHandler { route = null }
+                AddPrinterScreen(editId = s.removePrefix("edit:").takeIf { s.startsWith("edit:") }, onDone = { route = null })
+            }
+        }
+    }
+}
+
+private const val MAIN = "main"
+private const val SEND = "send"
+
+@Composable
+private fun MainTabs(
+    tab: Tab,
+    onTab: (Tab) -> Unit,
+    filesVm: FilesViewModel,
+    openAdd: () -> Unit,
+    openEdit: (String) -> Unit,
+) {
+    val icon = @Composable { t: Tab ->
+        Icon(
+            when (t) {
+                Tab.PRINTER -> Icons.Default.Print
+                Tab.FILES -> Icons.Default.Folder
+                Tab.SETTINGS -> Icons.Default.Settings
+            },
+            null,
+        )
+    }
+    val content = @Composable {
+        when (tab) {
+            Tab.PRINTER -> PrinterScreen(onAddPrinter = openAdd, onEditPrinter = openEdit, onOpenSettings = { onTab(Tab.SETTINGS) })
+            Tab.FILES -> FilesScreen(filesVm, onAddPrinter = openAdd)
+            Tab.SETTINGS -> SettingsScreen(onAddPrinter = openAdd, onEditPrinter = openEdit)
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 600.dp && maxWidth > maxHeight) {
+            // Wide landscape (tablets, phones on their side): a side rail instead of a stretched bottom bar.
+            Row(Modifier.fillMaxSize()) {
+                NavigationRail(Modifier.fillMaxHeight()) {
+                    Tab.entries.forEach { t ->
+                        NavigationRailItem(
+                            selected = tab == t,
+                            onClick = { onTab(t) },
+                            icon = { icon(t) },
+                            label = { Text(stringResource(t.label)) },
+                        )
+                    }
+                }
+                // The rail covers the start inset; pad the content for the bottom/end system bars only.
+                val railSide = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
+                val navBars = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
+                Box(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .consumeWindowInsets(railSide)
+                        .windowInsetsPadding(navBars),
+                ) { content() }
+            }
+        } else {
+            Scaffold(
+                bottomBar = {
+                    NavigationBar {
+                        Tab.entries.forEach { t ->
+                            NavigationBarItem(
+                                selected = tab == t,
+                                onClick = { onTab(t) },
+                                icon = { icon(t) },
+                                label = { Text(stringResource(t.label)) },
+                            )
+                        }
+                    }
+                },
+            ) { padding ->
+                // Apply and consume only the bottom (nav bar) inset; each tab's own TopAppBar handles the status bar.
+                val bottomOnly = PaddingValues(bottom = padding.calculateBottomPadding())
+                Box(Modifier.padding(bottomOnly).consumeWindowInsets(bottomOnly).fillMaxSize()) { content() }
             }
         }
     }
@@ -121,13 +223,10 @@ private fun LocalNetworkPermission() {
     if (showRationale) {
         AlertDialog(
             onDismissRequest = { showRationale = false },
-            title = { Text("Local network access needed") },
+            title = { Text(stringResource(R.string.permission_local_network_title)) },
             text = {
                 Column {
-                    Text(
-                        "Handy Printer only talks to printers on your local network, so it needs the " +
-                            "\"Nearby devices / local network\" permission. Without it the app can't find or reach any printer.",
-                    )
+                    Text(stringResource(R.string.permission_local_network_body))
                 }
             },
             confirmButton = {
@@ -137,9 +236,9 @@ private fun LocalNetworkPermission() {
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
-                }) { Text("Open settings") }
+                }) { Text(stringResource(R.string.permission_open_settings)) }
             },
-            dismissButton = { TextButton(onClick = { showRationale = false }) { Text("Not now") } },
+            dismissButton = { TextButton(onClick = { showRationale = false }) { Text(stringResource(R.string.permission_not_now)) } },
         )
     }
 }

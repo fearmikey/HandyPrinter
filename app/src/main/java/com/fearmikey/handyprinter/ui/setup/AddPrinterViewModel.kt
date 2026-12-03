@@ -3,6 +3,7 @@ package com.fearmikey.handyprinter.ui.setup
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.appContainer
 import com.fearmikey.handyprinter.data.CameraMode
 import com.fearmikey.handyprinter.data.PrinterConfig
@@ -76,7 +77,7 @@ class AddPrinterViewModel(app: Application) : AndroidViewModel(app) {
         _scanning.value = true
         scanJob = viewModelScope.launch {
             SsdpDiscovery.discover(getApplication())
-                .catch { _error.value = "Discovery failed: ${it.message}" }
+                .catch { _error.value = str(R.string.setup_error_discovery, it.message.toString()) }
                 .collect { p ->
                     _discovered.value = (_discovered.value.filterNot { it.serial == p.serial } + p).sortedBy { it.name }
                 }
@@ -100,22 +101,21 @@ class AddPrinterViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save() {
         val f = _form.value
-        if (f.host.isBlank()) { _error.value = "Enter the printer's IP address"; return }
-        if (f.accessCode.isBlank()) { _error.value = "Enter the access code shown on the printer"; return }
+        if (f.host.isBlank()) { _error.value = str(R.string.setup_error_no_host); return }
+        if (f.accessCode.isBlank()) { _error.value = str(R.string.setup_error_no_code); return }
         _testing.value = true
         viewModelScope.launch {
             val result = PrinterProbe.probe(f.host, f.accessCode)
             _testing.value = false
             when (result) {
-                is ProbeResult.Error -> _error.value = result.message
+                is ProbeResult.Error -> _error.value = result.error.describe(getApplication())
                 is ProbeResult.Ok -> {
                     val serial = f.serial.trim().ifBlank { result.serial.orEmpty() }
                     // A changed host may legitimately present the same printer; keep the pin only if it matches.
                     val pin = if (pinnedFingerprint == null || pinnedFingerprint == result.fingerprint) result.fingerprint
                     else pinnedFingerprint
                     if (pinnedFingerprint != null && result.fingerprint != pinnedFingerprint) {
-                        _error.value = "Warning: this printer's certificate differs from the pinned one. " +
-                            "Saved anyway; confirm the new certificate on the printer screen."
+                        _error.value = str(R.string.setup_warning_cert_changed)
                     }
                     val cfg = PrinterConfig(
                         id = editingId ?: UUID.randomUUID().toString(),
@@ -139,6 +139,8 @@ class AddPrinterViewModel(app: Application) : AndroidViewModel(app) {
         editingId?.let { store.remove(it) }
         _saved.value = true
     }
+
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
     override fun onCleared() {
         scanJob?.cancel()

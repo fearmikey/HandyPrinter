@@ -13,7 +13,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Tune
@@ -41,8 +46,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.data.PrinterConfig
 import com.fearmikey.handyprinter.ui.common.SectionCard
 
@@ -55,13 +64,13 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
 
     if (busy) {
         Text(
-            "Motion controls are disabled while a print is running.",
+            stringResource(R.string.control_busy_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 
-    SectionCard("Axes") {
+    SectionCard(stringResource(R.string.control_axes), icon = Icons.Default.OpenWith) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             val steps = listOf(1f, 10f, 50f)
             steps.forEachIndexed { i, v ->
@@ -69,7 +78,7 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
                     selected = step == v,
                     onClick = { step = v },
                     shape = SegmentedButtonDefaults.itemShape(i, steps.size),
-                    label = { Text("${v.toInt()} mm") },
+                    label = { Text(stringResource(R.string.control_step_mm, v.toInt())) },
                 )
             }
         }
@@ -81,8 +90,13 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
                 JogButton(Icons.Default.KeyboardArrowUp, "Y+", !busy) { vm.jog('Y', step) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     JogButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "X-", !busy) { vm.jog('X', -step) }
-                    FilledTonalIconButton(onClick = vm::home, enabled = !busy, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Default.Home, "Home all axes")
+                    val haptics = LocalHapticFeedback.current
+                    FilledTonalIconButton(
+                        onClick = { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.home() },
+                        enabled = !busy,
+                        modifier = Modifier.size(56.dp),
+                    ) {
+                        Icon(Icons.Default.Home, stringResource(R.string.control_home_all))
                     }
                     JogButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "X+", !busy) { vm.jog('X', step) }
                 }
@@ -94,51 +108,68 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
                 JogButton(Icons.Default.KeyboardArrowUp, "Z-", !busy) { vm.jog('Z', -step.coerceAtMost(10f)) }
                 Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { Text("Z") }
                 JogButton(Icons.Default.KeyboardArrowDown, "Z+", !busy) { vm.jog('Z', step.coerceAtMost(10f)) }
-                Text("Bed", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.control_bed), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
 
-    SectionCard("Extruder") {
+    SectionCard(stringResource(R.string.control_extruder), icon = Icons.Default.VerticalAlignBottom) {
         Text(
-            "Nozzle ${s.nozzleTemp.toInt()} °C. Extruding needs at least 170 °C.",
+            stringResource(R.string.control_extruder_hint, s.nozzleTemp.toInt()),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { vm.extrude(-10) }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                Text("Retract 10 mm")
+                Text(stringResource(R.string.control_retract_10))
             }
             FilledTonalButton(onClick = { vm.extrude(10) }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                Text("Extrude 10 mm")
+                Text(stringResource(R.string.control_extrude_10))
             }
         }
     }
 
-    SectionCard("Camera & recording") {
-        SwitchRow("Timelapse", s.timelapse == true, enabled = s.timelapse != null, vm::setTimelapse)
-        SwitchRow("Record to storage", s.recording == true, enabled = s.recording != null, vm::setRecording)
+    SectionCard(stringResource(R.string.control_camera_recording), icon = Icons.Default.Videocam) {
+        SwitchRow(stringResource(R.string.control_timelapse), s.timelapse == true, enabled = s.timelapse != null, vm::setTimelapse)
+        SwitchRow(stringResource(R.string.control_record_storage), s.recording == true, enabled = s.recording != null, vm::setRecording)
+        if (s.timelapse == null || s.recording == null) {
+            Text(
+                stringResource(R.string.control_greyed_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 
-    SectionCard("Maintenance") {
+    SectionCard(stringResource(R.string.control_maintenance), icon = Icons.Default.Build) {
         FilledTonalButton(onClick = { showCalibration = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Tune, null)
             Spacer(Modifier.width(8.dp))
-            Text("Calibration…")
+            Text(stringResource(R.string.control_calibration_button))
         }
         Spacer(Modifier.height(12.dp))
         GcodeConsole(enabled = !busy, onSend = vm::sendGcode)
     }
 
-    SectionCard("Printer info") {
-        InfoLine("Model", cfg.model.displayName)
-        InfoLine("Serial", cfg.serial.ifBlank { "unknown" })
-        InfoLine("IP address", cfg.host)
-        if (s.firmware.isNotBlank()) InfoLine("Firmware", s.firmware)
-        if (s.nozzleDiameter.isNotBlank()) InfoLine("Nozzle", "${s.nozzleDiameter} mm ${s.nozzleType.replace('_', ' ')}")
-        if (s.wifiSignal.isNotBlank()) InfoLine("Wi-Fi signal", s.wifiSignal)
-        s.sdCard?.let { InfoLine("Storage", if (it) "Inserted" else "Not inserted") }
+    SectionCard(stringResource(R.string.control_printer_info), icon = Icons.Default.Info) {
+        InfoLine(stringResource(R.string.control_info_model), cfg.model.displayName)
+        InfoLine(stringResource(R.string.control_info_serial), cfg.serial.ifBlank { stringResource(R.string.control_unknown) })
+        InfoLine(stringResource(R.string.control_info_ip), cfg.host)
+        if (s.firmware.isNotBlank()) InfoLine(stringResource(R.string.control_info_firmware), s.firmware)
+        if (s.nozzleDiameter.isNotBlank()) {
+            InfoLine(
+                stringResource(R.string.control_info_nozzle),
+                stringResource(R.string.control_nozzle_value, s.nozzleDiameter, s.nozzleType.replace('_', ' ')),
+            )
+        }
+        if (s.wifiSignal.isNotBlank()) InfoLine(stringResource(R.string.control_info_wifi), s.wifiSignal)
+        s.sdCard?.let {
+            InfoLine(
+                stringResource(R.string.control_info_storage),
+                stringResource(if (it) R.string.control_storage_inserted else R.string.control_storage_not_inserted),
+            )
+        }
     }
 
     if (showCalibration) CalibrationDialog(onStart = vm::calibrate, onDismiss = { showCalibration = false })
@@ -146,7 +177,12 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
 
 @Composable
 private fun JogButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(56.dp)) {
+    val haptics = LocalHapticFeedback.current
+    IconButton(
+        onClick = { haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); onClick() },
+        enabled = enabled,
+        modifier = Modifier.size(56.dp),
+    ) {
         Icon(icon, label, Modifier.size(36.dp))
     }
 }
@@ -174,14 +210,14 @@ private fun GcodeConsole(enabled: Boolean, onSend: (String) -> Unit) {
     OutlinedTextField(
         value = text,
         onValueChange = { text = it },
-        label = { Text("Send G-code") },
-        placeholder = { Text("e.g. M106 P1 S255") },
+        label = { Text(stringResource(R.string.control_send_gcode)) },
+        placeholder = { Text(stringResource(R.string.control_gcode_placeholder)) },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
         enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
         trailingIcon = {
             IconButton(onClick = { onSend(text.trim()); text = "" }, enabled = enabled && text.isNotBlank()) {
-                Icon(Icons.AutoMirrored.Filled.Send, "Send")
+                Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.control_send))
             }
         },
     )
@@ -194,22 +230,22 @@ private fun CalibrationDialog(onStart: (Boolean, Boolean, Boolean) -> Unit, onDi
     var motor by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Calibration") },
+        title = { Text(stringResource(R.string.control_calibration)) },
         text = {
             Column {
-                Text("Clear the build plate before starting.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.control_calibration_hint), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
-                CheckRow("Bed leveling", bed) { bed = it }
-                CheckRow("Vibration compensation", vibration) { vibration = it }
-                CheckRow("Motor noise cancellation", motor) { motor = it }
+                CheckRow(stringResource(R.string.control_cal_bed), bed) { bed = it }
+                CheckRow(stringResource(R.string.control_cal_vibration), vibration) { vibration = it }
+                CheckRow(stringResource(R.string.control_cal_motor), motor) { motor = it }
             }
         },
         confirmButton = {
             TextButton(onClick = { onStart(bed, vibration, motor); onDismiss() }, enabled = bed || vibration || motor) {
-                Text("Start")
+                Text(stringResource(R.string.control_start))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 

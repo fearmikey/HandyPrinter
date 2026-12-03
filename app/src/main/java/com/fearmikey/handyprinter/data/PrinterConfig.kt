@@ -1,15 +1,17 @@
 package com.fearmikey.handyprinter.data
 
+import androidx.annotation.StringRes
+import com.fearmikey.handyprinter.R
 import org.json.JSONObject
 
 enum class CameraKind { RTSPS, JPEG, NONE }
 
 /** How the user wants the camera handled; AUTO picks by model. */
-enum class CameraMode(val label: String) {
-    AUTO("Automatic"),
-    RTSPS("RTSP over TLS (X1 / H2 series)"),
-    JPEG("JPEG stream (P1 / A1 series)"),
-    OFF("Off"),
+enum class CameraMode(@param:StringRes val labelRes: Int) {
+    AUTO(R.string.camera_mode_auto),
+    RTSPS(R.string.camera_mode_rtsps),
+    JPEG(R.string.camera_mode_jpeg),
+    OFF(R.string.camera_mode_off),
 }
 
 /**

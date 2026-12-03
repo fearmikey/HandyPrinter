@@ -1,0 +1,7 @@
+• Share or open .3mf/.gcode files to Handy Printer to upload and print
+• Preheat presets and cool down
+• Theme settings: light/dark, wallpaper colors, pure black
+• Hide the camera; tablet and landscape layouts
+• Redesigned screens, clearer connection errors
+• Unsliced projects flagged before printing
+• UI text ready for translation

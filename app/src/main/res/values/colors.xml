@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background">#FFF6F8F6</color>
+    <!-- Launch-frame background; matches the Compose light surface (values-night has the dark one). -->
+    <color name="window_background">#FFF5FBF5</color>
     <color name="ic_launcher_background">#FF1B8F5A</color>
 </resources>

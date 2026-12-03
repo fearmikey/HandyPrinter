@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -45,6 +47,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
+import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.data.CameraKind
 import com.fearmikey.handyprinter.net.JpegCameraStream
 import com.fearmikey.handyprinter.net.RtspTlsProxy
@@ -64,9 +67,9 @@ fun CameraView(
     var playing by remember(connection) { mutableStateOf(true) }
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         when {
-            kind == CameraKind.NONE -> CameraMessage("Camera disabled for this printer")
-            !connected -> CameraMessage("Waiting for printer connection…")
-            !playing -> CameraMessage("Live view paused")
+            kind == CameraKind.NONE -> CameraMessage(stringResource(R.string.camera_disabled))
+            !connected -> CameraMessage(stringResource(R.string.camera_waiting))
+            !playing -> CameraMessage(stringResource(R.string.camera_paused))
             kind == CameraKind.RTSPS -> RtspCamera(connection)
             else -> JpegCamera(connection)
         }
@@ -76,13 +79,13 @@ fun CameraView(
                     onClick = { playing = !playing },
                     modifier = Modifier.align(Alignment.BottomStart).size(40.dp),
                 ) {
-                    Icon(if (playing) Icons.Default.Stop else Icons.Default.PlayArrow, "Toggle live view")
+                    Icon(if (playing) Icons.Default.Stop else Icons.Default.PlayArrow, stringResource(R.string.camera_toggle_live))
                 }
                 if (onFullscreen != null) {
                     FilledTonalIconButton(
                         onClick = onFullscreen,
                         modifier = Modifier.align(Alignment.BottomEnd).size(40.dp),
-                    ) { Icon(Icons.Default.Fullscreen, "Full screen") }
+                    ) { Icon(Icons.Default.Fullscreen, stringResource(R.string.camera_fullscreen)) }
                 }
             }
         }
@@ -108,7 +111,14 @@ private fun CameraMessage(text: String, loading: Boolean = false) {
 private fun JpegCamera(connection: PrinterConnection) {
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val unavailable = stringResource(R.string.camera_unavailable)
     LaunchedEffect(connection) {
+        connection.simulator?.let { sim ->
+            while (true) {
+                frame = sim.cameraFrame().asImageBitmap()
+                delay(250)
+            }
+        }
         while (true) {
             try {
                 JpegCameraStream.run(connection.config.host, connection.config.accessCode, connection.newTls()) {
@@ -118,16 +128,16 @@ private fun JpegCamera(connection: PrinterConnection) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Camera unavailable"
+                error = e.message ?: unavailable
             }
             delay(3000)
         }
     }
     val f = frame
     if (f != null) {
-        Image(f, "Printer camera", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        Image(f, stringResource(R.string.camera_printer), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     } else {
-        CameraMessage(error ?: "Connecting to camera…", loading = error == null)
+        CameraMessage(error ?: stringResource(R.string.camera_connecting), loading = error == null)
     }
 }
 
@@ -135,6 +145,7 @@ private fun JpegCamera(connection: PrinterConnection) {
 @Composable
 private fun RtspCamera(connection: PrinterConnection) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
@@ -159,7 +170,7 @@ private fun RtspCamera(connection: PrinterConnection) {
             }
 
             override fun onPlayerError(e: PlaybackException) {
-                error = "Camera stream error: ${e.errorCodeName}. Is LAN live view enabled on the printer?"
+                error = resources.getString(R.string.camera_stream_error, e.errorCodeName)
             }
         }
         player.addListener(listener)
@@ -193,6 +204,6 @@ private fun RtspCamera(connection: PrinterConnection) {
             update = { player.setVideoSurfaceView(it) },
             modifier = Modifier.fillMaxSize(),
         )
-        if (!ready) CameraMessage(error ?: "Connecting to camera…", loading = error == null)
+        if (!ready) CameraMessage(error ?: stringResource(R.string.camera_connecting), loading = error == null)
     }
 }

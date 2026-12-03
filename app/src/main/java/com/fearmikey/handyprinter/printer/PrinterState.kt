@@ -1,14 +1,17 @@
 package com.fearmikey.handyprinter.printer
 
-enum class GcodeState(val label: String) {
-    IDLE("Idle"),
-    PREPARE("Preparing"),
-    SLICING("Slicing"),
-    RUNNING("Printing"),
-    PAUSE("Paused"),
-    FINISH("Finished"),
-    FAILED("Failed"),
-    UNKNOWN("Unknown");
+import androidx.annotation.StringRes
+import com.fearmikey.handyprinter.R
+
+enum class GcodeState(@param:StringRes val labelRes: Int) {
+    IDLE(R.string.gcode_state_idle),
+    PREPARE(R.string.gcode_state_prepare),
+    SLICING(R.string.gcode_state_slicing),
+    RUNNING(R.string.gcode_state_running),
+    PAUSE(R.string.gcode_state_pause),
+    FINISH(R.string.gcode_state_finish),
+    FAILED(R.string.gcode_state_failed),
+    UNKNOWN(R.string.gcode_state_unknown);
 
     val isActive get() = this == PREPARE || this == RUNNING || this == PAUSE || this == SLICING
 
@@ -18,11 +21,11 @@ enum class GcodeState(val label: String) {
     }
 }
 
-enum class SpeedLevel(val level: Int, val label: String, val percent: Int) {
-    SILENT(1, "Silent", 50),
-    STANDARD(2, "Standard", 100),
-    SPORT(3, "Sport", 124),
-    LUDICROUS(4, "Ludicrous", 166);
+enum class SpeedLevel(val level: Int, @param:StringRes val labelRes: Int, val percent: Int) {
+    SILENT(1, R.string.speed_silent, 50),
+    STANDARD(2, R.string.speed_standard, 100),
+    SPORT(3, R.string.speed_sport, 124),
+    LUDICROUS(4, R.string.speed_ludicrous, 166);
 
     companion object {
         fun of(level: Int) = entries.firstOrNull { it.level == level } ?: STANDARD
@@ -136,49 +139,52 @@ data class PrinterState(
     val reportedModel: String = "",
     val hasReport: Boolean = false,
 ) {
-    val stageLabel: String? get() = STAGES[stageId]
+    /** Label of the current print stage, or null for unknown ids. */
+    @get:StringRes
+    val stageLabelRes: Int? get() = STAGES[stageId]
     val printErrorFormatted: String?
         get() = if (printError == 0L) null
         else "%04X_%04X".format((printError shr 16) and 0xFFFF, printError and 0xFFFF)
 
     companion object {
-        val STAGES = mapOf(
-            0 to "Printing",
-            1 to "Auto bed leveling",
-            2 to "Heatbed preheating",
-            3 to "Vibration compensation",
-            4 to "Changing filament",
-            5 to "M400 pause",
-            6 to "Paused: filament runout",
-            7 to "Heating hotend",
-            8 to "Calibrating extrusion",
-            9 to "Scanning bed surface",
-            10 to "Inspecting first layer",
-            11 to "Identifying build plate",
-            12 to "Calibrating micro lidar",
-            13 to "Homing toolhead",
-            14 to "Cleaning nozzle tip",
-            15 to "Checking extruder temperature",
-            16 to "Paused by user",
-            17 to "Paused: front cover falling",
-            18 to "Calibrating micro lidar",
-            19 to "Calibrating extrusion flow",
-            20 to "Paused: nozzle temperature malfunction",
-            21 to "Paused: heatbed temperature malfunction",
-            22 to "Unloading filament",
-            23 to "Paused: skipped step",
-            24 to "Loading filament",
-            25 to "Calibrating motor noise",
-            26 to "Paused: AMS lost",
-            27 to "Paused: low heatbreak fan speed",
-            28 to "Paused: chamber temperature control error",
-            29 to "Cooling chamber",
-            30 to "Paused by G-code",
-            31 to "Motor noise showoff",
-            32 to "Paused: nozzle filament covered",
-            33 to "Paused: cutter error",
-            34 to "Paused: first layer error",
-            35 to "Paused: nozzle clog",
+        /** Stage id (`stg_cur`) to label; 12 and 18 are both micro lidar calibration. */
+        val STAGES: Map<Int, Int> = mapOf(
+            0 to R.string.stage_0,
+            1 to R.string.stage_1,
+            2 to R.string.stage_2,
+            3 to R.string.stage_3,
+            4 to R.string.stage_4,
+            5 to R.string.stage_5,
+            6 to R.string.stage_6,
+            7 to R.string.stage_7,
+            8 to R.string.stage_8,
+            9 to R.string.stage_9,
+            10 to R.string.stage_10,
+            11 to R.string.stage_11,
+            12 to R.string.stage_12,
+            13 to R.string.stage_13,
+            14 to R.string.stage_14,
+            15 to R.string.stage_15,
+            16 to R.string.stage_16,
+            17 to R.string.stage_17,
+            18 to R.string.stage_12,
+            19 to R.string.stage_19,
+            20 to R.string.stage_20,
+            21 to R.string.stage_21,
+            22 to R.string.stage_22,
+            23 to R.string.stage_23,
+            24 to R.string.stage_24,
+            25 to R.string.stage_25,
+            26 to R.string.stage_26,
+            27 to R.string.stage_27,
+            28 to R.string.stage_28,
+            29 to R.string.stage_29,
+            30 to R.string.stage_30,
+            31 to R.string.stage_31,
+            32 to R.string.stage_32,
+            33 to R.string.stage_33,
+            34 to R.string.stage_34,
+            35 to R.string.stage_35,
         )
     }
 }

@@ -2,8 +2,10 @@ package com.fearmikey.handyprinter.printer
 
 import com.fearmikey.handyprinter.data.PrinterConfig
 import com.fearmikey.handyprinter.data.PrinterStore
+import com.fearmikey.handyprinter.net.FtpsClient
 import com.fearmikey.handyprinter.net.MqttAuthException
 import com.fearmikey.handyprinter.net.MqttClient
+import com.fearmikey.handyprinter.net.PrinterStorage
 import com.fearmikey.handyprinter.net.PrinterTls
 import com.fearmikey.handyprinter.net.findCertificateMismatch
 import kotlinx.coroutines.CancellationException
@@ -18,15 +20,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.SocketTimeoutException
 import kotlin.random.Random
 
 sealed interface ConnectionStatus {
     data object Disconnected : ConnectionStatus
     data object Connecting : ConnectionStatus
     data object Connected : ConnectionStatus
-    data class Failed(val message: String, val retrying: Boolean) : ConnectionStatus
-    data class AuthFailed(val message: String) : ConnectionStatus
+    data class Failed(val error: ConnectionError, val retrying: Boolean) : ConnectionStatus
+    data class AuthFailed(val error: ConnectionError) : ConnectionStatus
     data class CertificateChanged(val newFingerprint: String) : ConnectionStatus
 }
 
@@ -55,8 +56,29 @@ class PrinterConnection(
 
     val isRunning get() = job?.isActive == true
 
+    /** Debug builds only: the simulated printer behind this connection, else null. */
+    val simulator: SimulatedPrinter? by lazy { Simulators.forConfig(initial) }
+    @Volatile private var simConnected = false
+
     /** A TLS context pinned to this printer's certificate, for FTPS and camera connections. */
     fun newTls() = PrinterTls(config.certFingerprint)
+
+    /**
+     * Opens the printer's storage (connected FTPS, or the simulator's in-memory storage).
+     * Blocking: call on Dispatchers.IO and close it when done.
+     */
+    fun openStorage(): PrinterStorage {
+        simulator?.let { return it.storage() }
+        val cfg = config
+        val ftp = FtpsClient(cfg.host, cfg.accessCode, newTls())
+        try {
+            ftp.connect()
+        } catch (e: Exception) {
+            runCatching { ftp.close() }
+            throw e
+        }
+        return ftp
+    }
 
     fun start() {
         if (isRunning) return
@@ -94,6 +116,11 @@ class PrinterConnection(
 
     /** Publishes a request payload; false when not connected. */
     suspend fun send(payload: String): Boolean = withContext(Dispatchers.IO) {
+        simulator?.let { sim ->
+            if (!simConnected) return@withContext false
+            sim.request(payload)
+            return@withContext true
+        }
         val c = client ?: return@withContext false
         runCatching { c.publish("device/${config.serial}/request", payload.toByteArray()) }.isSuccess
     }
@@ -102,7 +129,24 @@ class PrinterConnection(
         scope.launch { send(PrinterCommands.pushAll()) }
     }
 
+    /** Same session flow as [runLoop] (connect, get_version + pushall, read reports), no network. */
+    private suspend fun runSimulated(sim: SimulatedPrinter) {
+        _status.value = ConnectionStatus.Connecting
+        delay(600)
+        parser.reset()
+        simConnected = true
+        _status.value = ConnectionStatus.Connected
+        try {
+            sim.request(PrinterCommands.getVersion())
+            sim.request(PrinterCommands.pushAll())
+            sim.run { payload -> parser.onMessage(payload)?.let { _state.value = it } }
+        } finally {
+            simConnected = false
+        }
+    }
+
     private suspend fun runLoop() {
+        simulator?.let { runSimulated(it); return }
         var backoffMs = 2_000L
         while (currentCoroutineContext().isActive) {
             _status.value = ConnectionStatus.Connecting
@@ -159,15 +203,11 @@ class PrinterConnection(
                         return
                     }
                     e is MqttAuthException -> {
-                        _status.value = ConnectionStatus.AuthFailed(e.message ?: "Authentication failed")
+                        _status.value = ConnectionStatus.AuthFailed(ConnectionError.from(e, cfg.host, PORT))
                         return
                     }
                     else -> {
-                        val msg = when (e) {
-                            is SocketTimeoutException -> "Printer not responding"
-                            else -> e.message ?: e.javaClass.simpleName
-                        }
-                        _status.value = ConnectionStatus.Failed(msg, retrying = true)
+                        _status.value = ConnectionStatus.Failed(ConnectionError.from(e, cfg.host, PORT), retrying = true)
                     }
                 }
             } finally {

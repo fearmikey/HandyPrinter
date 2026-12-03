@@ -1,6 +1,23 @@
 package com.fearmikey.handyprinter.ui.setup
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import com.fearmikey.handyprinter.R
+import com.fearmikey.handyprinter.ui.common.IconBadge
+import com.fearmikey.handyprinter.ui.common.StatusChip
+import com.fearmikey.handyprinter.ui.theme.StatusColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +45,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -77,10 +93,10 @@ fun AddPrinterScreen(editId: String?, onDone: () -> Unit, vm: AddPrinterViewMode
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (editId == null) "Add printer" else "Edit printer") },
-                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                title = { Text(stringResource(if (editId == null) R.string.action_add_printer else R.string.setup_title_edit)) },
+                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
                 actions = {
-                    if (editId != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Remove printer") }
+                    if (editId != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.setup_remove_printer)) }
                 },
             )
         },
@@ -91,65 +107,77 @@ fun AddPrinterScreen(editId: String?, onDone: () -> Unit, vm: AddPrinterViewMode
         ) {
             if (editId == null) {
                 SectionCard(
-                    "Printers on this network",
+                    stringResource(R.string.setup_discovered_title),
+                    icon = Icons.Default.Wifi,
                     action = {
                         if (scanning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else OutlinedButton(onClick = vm::startScan) { Text("Scan") }
+                        else OutlinedButton(onClick = vm::startScan) { Text(stringResource(R.string.setup_scan)) }
                     },
                 ) {
                     if (discovered.isEmpty()) {
                         Text(
-                            if (scanning) "Listening for printer announcements… Printers announce themselves every few seconds."
-                            else "No printers found. You can still enter the IP address below.",
+                            stringResource(if (scanning) R.string.setup_scanning else R.string.setup_none_found),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    discovered.forEach { p ->
-                        ListItem(
-                            modifier = Modifier.clickable { vm.pick(p) },
-                            leadingContent = { Icon(Icons.Default.Print, null) },
-                            headlineContent = { Text(p.name) },
-                            supportingContent = {
-                                val mode = when (p.connectMode.lowercase()) {
-                                    "lan" -> "LAN only mode"
-                                    "cloud" -> "cloud mode: enable LAN only mode for full control"
-                                    else -> p.connectMode
-                                }
-                                Text("${PrinterModel.fromCode(p.modelCode).displayName} · ${p.host} · $mode")
-                            },
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        discovered.forEach { p ->
+                            DiscoveredCard(
+                                name = p.name,
+                                model = PrinterModel.fromCode(p.modelCode).displayName,
+                                host = p.host,
+                                mode = p.connectMode,
+                                selected = form.host == p.host,
+                            ) { vm.pick(p) }
+                        }
                     }
                 }
             }
 
-            SectionCard("Connection") {
+            SectionCard(stringResource(R.string.setup_connection), icon = Icons.Default.Settings) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = form.name, onValueChange = { v -> vm.update { it.copy(name = v) } },
-                        label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.setup_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
+                    val hostInvalid = form.host.isNotEmpty() && !isPlausibleHost(form.host)
                     OutlinedTextField(
                         value = form.host, onValueChange = { v -> vm.update { it.copy(host = v.trim()) } },
-                        label = { Text("IP address") }, placeholder = { Text("192.168.1.50") },
+                        label = { Text(stringResource(R.string.setup_ip)) }, placeholder = { Text(stringResource(R.string.setup_ip_placeholder)) },
                         singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        isError = hostInvalid,
+                        supportingText = {
+                            Text(stringResource(if (hostInvalid) R.string.setup_ip_invalid else R.string.setup_ip_hint))
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     )
+                    // Access codes are 8 characters on current firmware; only hint, don't block, in case that changes.
+                    val codeLen = form.accessCode.length
                     OutlinedTextField(
                         value = form.accessCode, onValueChange = { v -> vm.update { it.copy(accessCode = v.trim()) } },
-                        label = { Text("Access code") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.setup_access_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        supportingText = {
+                            Row {
+                                Text(
+                                    stringResource(if (codeLen in 1..7 || codeLen > 8) R.string.setup_access_code_length else R.string.setup_access_code_hint),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(stringResource(R.string.setup_access_code_counter, codeLen))
+                            }
+                        },
                         visualTransformation = if (showCode) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         trailingIcon = {
                             IconButton(onClick = { showCode = !showCode }) {
-                                Icon(if (showCode) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Show code")
+                                Icon(if (showCode) Icons.Default.VisibilityOff else Icons.Default.Visibility, stringResource(R.string.setup_show_code))
                             }
                         },
                     )
                     OutlinedTextField(
                         value = form.serial, onValueChange = { v -> vm.update { it.copy(serial = v.trim().uppercase()) } },
-                        label = { Text("Serial number (optional)") },
-                        supportingText = { Text("Read from the printer's certificate if left empty") },
+                        label = { Text(stringResource(R.string.setup_serial)) },
+                        supportingText = { Text(stringResource(R.string.setup_serial_hint)) },
                         singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     ModelPicker(form.modelCode, form.serial) { code -> vm.update { it.copy(modelCode = code) } }
@@ -157,34 +185,104 @@ fun AddPrinterScreen(editId: String?, onDone: () -> Unit, vm: AddPrinterViewMode
                 }
             }
 
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            error?.let {
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                    Spacer(Modifier.width(12.dp))
+                    Text(it, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
 
-            Button(onClick = vm::save, enabled = !testing, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = vm::save, enabled = !testing, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 if (testing) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("Testing connection…")
-                } else Text("Test connection & save")
+                    Text(stringResource(R.string.setup_testing))
+                } else Text(stringResource(R.string.setup_test_and_save))
             }
 
-            SectionCard("How to enable LAN access") {
-                Text(
-                    "1. On the printer's screen open Settings → Network (WLAN).\n" +
-                        "2. Turn on LAN Only mode. The printer then stops using the vendor cloud.\n" +
-                        "3. Note the IP address and the access code shown there.\n" +
-                        "4. Newer firmware also has a Developer mode toggle next to LAN Only mode; " +
-                        "turn it on so third-party apps may control the printer.\n\n" +
-                        "Everything stays on your network: status over MQTT (port 8883), files over FTPS (990), " +
-                        "camera on 322 or 6000, all TLS-encrypted. The printer's certificate is pinned on first connect.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            SectionCard(stringResource(R.string.setup_howto_title), icon = Icons.AutoMirrored.Filled.HelpOutline) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Step(1, stringResource(R.string.setup_step_1))
+                    Step(2, stringResource(R.string.setup_step_2))
+                    Step(3, stringResource(R.string.setup_step_3))
+                    Step(4, stringResource(R.string.setup_step_4))
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Default.Lock, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(R.string.setup_privacy_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
 
     if (confirmDelete) {
-        ConfirmDialog("Remove printer?", "${form.name} and its access code are removed from this device.", "Remove",
-            onConfirm = vm::delete, onDismiss = { confirmDelete = false })
+        ConfirmDialog(
+            stringResource(R.string.setup_remove_title),
+            stringResource(R.string.setup_remove_text, form.name),
+            stringResource(R.string.action_remove),
+            onConfirm = vm::delete, onDismiss = { confirmDelete = false }, destructive = true)
+    }
+}
+
+private val IPV4 = Regex("""^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$""")
+private val HOSTNAME = Regex("""^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$""")
+
+/** Loose check for the IP field: a valid IPv4 address, or a host name that isn't a malformed IP. */
+internal fun isPlausibleHost(h: String): Boolean =
+    IPV4.matches(h) || (HOSTNAME.matches(h) && !h.all { it.isDigit() || it == '.' })
+
+@Composable
+private fun DiscoveredCard(name: String, model: String, host: String, mode: String, selected: Boolean, onPick: () -> Unit) {
+    val lan = mode.equals("lan", true)
+    val cloud = mode.equals("cloud", true)
+    OutlinedCard(
+        onClick = onPick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(
+            if (selected) 2.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Default.Print)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.setup_discovered_summary, model, host), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when {
+                    lan -> StatusChip(stringResource(R.string.setup_mode_lan), StatusColors.ok)
+                    cloud -> StatusChip(stringResource(R.string.setup_mode_cloud), StatusColors.warn)
+                    mode.isNotBlank() -> StatusChip(mode, StatusColors.idle)
+                }
+            }
+            if (selected) Icon(Icons.Default.CheckCircle, stringResource(R.string.setup_selected), tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun Step(n: Int, text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("$n", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -194,12 +292,12 @@ private fun ModelPicker(modelCode: String, serial: String, onPick: (String) -> U
     val model = PrinterModel.fromCode(modelCode).takeIf { it != PrinterModel.UNKNOWN } ?: PrinterModel.fromSerial(serial)
     Box {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Model: ${if (model == PrinterModel.UNKNOWN) "auto-detect" else model.displayName}")
+            Text(stringResource(R.string.setup_model, if (model == PrinterModel.UNKNOWN) stringResource(R.string.setup_model_auto) else model.displayName))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             PrinterModel.entries.forEach { m ->
                 DropdownMenuItem(
-                    text = { Text(if (m == PrinterModel.UNKNOWN) "Other / auto-detect" else m.displayName) },
+                    text = { Text(if (m == PrinterModel.UNKNOWN) stringResource(R.string.setup_model_other) else m.displayName) },
                     onClick = { onPick(m.codes.firstOrNull().orEmpty()); open = false },
                 )
             }
@@ -212,11 +310,11 @@ private fun CameraPicker(mode: CameraMode, onPick: (CameraMode) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("Camera: ${mode.label}") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.setup_camera, stringResource(mode.labelRes))) }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             CameraMode.entries.forEach { m ->
-                DropdownMenuItem(text = { Text(m.label) }, onClick = { onPick(m); open = false })
+                DropdownMenuItem(text = { Text(stringResource(m.labelRes)) }, onClick = { onPick(m); open = false })
             }
         }
     }

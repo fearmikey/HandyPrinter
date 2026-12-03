@@ -4,7 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.util.zip.ZipFile
 
 /** A filament slot used by a sliced plate. [id] is 1-based as in the project. */
@@ -18,28 +21,57 @@ data class ProjectPlate(
     val thumbnail: Bitmap?,
 )
 
-/** What a sliced .3mf contains, read from `Metadata/slice_info.config` and the plate PNGs. */
-data class ProjectInfo(val plates: List<ProjectPlate>) {
+/**
+ * What a sliced .3mf contains, read from `Metadata/slice_info.config` and the plate PNGs.
+ * [sliced] is false for project files without plate G-code (`Metadata/plate_<n>.gcode`),
+ * which the printer can't run until they are sliced.
+ */
+data class ProjectInfo(val plates: List<ProjectPlate>, val sliced: Boolean = true) {
     /** Highest filament id across the project; ams_mapping needs one entry per id. */
     val filamentCount get() = plates.flatMap { it.filaments }.maxOfOrNull { it.id } ?: 0
 }
 
 object ThreeMf {
+    private const val MAX_SLICE_INFO_BYTES = 4 * 1024 * 1024
+    private const val MAX_THUMB_PX = 1024
+    private val PLATE_GCODE = Regex("Metadata/plate_\\d+\\.gcode")
+
+    // Files may come from the internet (shared in), so reads are bounded and thumbnails downsampled.
     fun read(file: File): ProjectInfo = ZipFile(file).use { zip ->
         val slice = zip.getEntry("Metadata/slice_info.config")
         val plates = if (slice != null) {
-            zip.getInputStream(slice).use { parseSliceInfo(it.readBytes().toString(Charsets.UTF_8)) }
+            zip.getInputStream(slice).use { parseSliceInfo(readLimited(it, MAX_SLICE_INFO_BYTES).toString(Charsets.UTF_8)) }
         } else emptyList()
-        val withThumbs = plates.map { p ->
-            val entry = zip.getEntry("Metadata/plate_${p.index}.png")
-            val bmp = entry?.let { e -> zip.getInputStream(e).use { BitmapFactory.decodeStream(it) } }
-            p.copy(thumbnail = bmp)
-        }
+        val withThumbs = plates.map { p -> p.copy(thumbnail = decodePng(zip, "Metadata/plate_${p.index}.png")) }
+        val sliced = zip.entries().asSequence().any { PLATE_GCODE.matches(it.name) }
         // Unsliced or unusual project: offer plate 1 without filament info.
-        ProjectInfo(withThumbs.ifEmpty {
-            val bmp = zip.getEntry("Metadata/plate_1.png")?.let { e -> zip.getInputStream(e).use { BitmapFactory.decodeStream(it) } }
-            listOf(ProjectPlate(1, emptyList(), 0, 0.0, bmp))
-        })
+        ProjectInfo(
+            withThumbs.ifEmpty { listOf(ProjectPlate(1, emptyList(), 0, 0.0, decodePng(zip, "Metadata/plate_1.png"))) },
+            sliced,
+        )
+    }
+
+    private fun decodePng(zip: ZipFile, name: String): Bitmap? {
+        val entry = zip.getEntry(name) ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > MAX_THUMB_PX || bounds.outHeight / sample > MAX_THUMB_PX) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, opts) }
+    }
+
+    private fun readLimited(input: InputStream, max: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            if (out.size() + n > max) throw IOException("Project metadata is too large")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     internal fun parseSliceInfo(xml: String): List<ProjectPlate> {

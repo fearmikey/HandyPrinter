@@ -10,12 +10,13 @@ A free and open-source Android companion app for Bambu Lab 3D printers that work
 - **Discovery**: finds printers that announce themselves on the network (SSDP), or add one by IP address and access code. The serial number is read from the printer's certificate.
 - **Certificate pinning**: the printer's TLS certificate is pinned on the first successful login; you are asked before a changed certificate is trusted.
 - **Live status**: progress, layer, remaining time and ETA, print stage, nozzle/bed/chamber temperatures, fan speeds, speed level, print errors and HMS alert codes.
-- **Controls**: pause, resume and stop (with confirmation), speed levels (silent/standard/sport/ludicrous), temperature targets, part/aux/chamber fans, chamber light, X/Y/Z jog and homing, extrude/retract, timelapse and recording toggles, calibration, and a raw G-code console.
-- **Camera**: live view for X1/H2 (RTSP over TLS) and P1/A1 (JPEG stream) printers, full-screen mode, per-printer override.
+- **Controls**: pause, resume and stop (with confirmation), speed levels (silent/standard/sport/ludicrous), temperature targets with preheat presets (editable in Settings) and cool down, part/aux/chamber fans, chamber light, X/Y/Z jog and homing, extrude/retract, timelapse and recording toggles, calibration, and a raw G-code console.
+- **Camera**: live view for X1/H2 (RTSP over TLS) and P1/A1 (JPEG stream) printers, full-screen mode, per-printer override; hide it to save bandwidth and screen space.
 - **AMS**: units with humidity and temperature, tray material, color and remaining filament, active tray; load, unload and edit filament (material + color).
-- **Files**: browse the printer's storage, upload `.3mf`/`.gcode` from your phone (optionally print right away), download (e.g. timelapses), delete. Start a print with plate selection, preview image, time/weight estimate, filament-to-AMS mapping (auto-suggested by material and color), and bed leveling / flow / vibration calibration / timelapse options.
+- **Files**: browse the printer's storage, upload `.3mf`/`.gcode` from your phone (optionally print right away), download (e.g. timelapses), delete. Start a print with plate selection, preview image, time/weight estimate, filament-to-AMS mapping (auto-suggested by material and color), and bed leveling / flow / vibration calibration / timelapse options. Unsliced projects are flagged.
+- **Share to printer**: open or share `.3mf`/`.gcode` files (one or several) from a browser or file manager to Handy Printer, pick the printer and folder, and upload, optionally starting the print.
 - **Notifications**: an optional background monitor keeps the local connection open while a print runs and notifies you when it finishes, fails, pauses or raises an alert.
-- **Multiple printers**, Material 3 design with light and dark themes.
+- **Multiple printers**, Material 3 design with system/light/dark theme, optional wallpaper colors (Android 12+) and pure black dark mode; tablet and landscape layouts with a navigation rail and side-by-side camera.
 
 ## Printer setup
 

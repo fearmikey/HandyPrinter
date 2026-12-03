@@ -2,7 +2,7 @@
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
     "last_updated": "2026-12-02",
-    "app_version": "1.0.0 (versionCode 1)"
+    "app_version": "1.0.1 (versionCode 2)"
   },
   "project": {
     "name": "Handy Printer",
@@ -14,7 +14,7 @@
     "architecture_pattern": "Single-activity Compose app, MVVM: Compose screens -> AndroidViewModel (StateFlow) -> ConnectionManager (ref-counted PrinterConnection per printer) -> hand-written protocol clients (net/). Manual DI via AppContainer.",
     "tech_stack": {
       "language": "Kotlin (AGP 9 built-in Kotlin, Compose compiler plugin 2.5.0)",
-      "ui_framework": "Jetpack Compose, Material 3, material-icons-extended; Media3 ExoPlayer (+rtsp) for RTSP camera",
+      "ui_framework": "Jetpack Compose, Material 3, material-icons-extended; Media3 ExoPlayer (+rtsp) for RTSP camera; androidx core-splashscreen 1.2.0 (launch screen)",
       "persistence": "SharedPreferences 'printers' (JSON array of PrinterConfig + AppSettings), excluded from backup/transfer",
       "async": "Kotlin coroutines/Flow; blocking socket I/O on Dispatchers.IO",
       "networking": "Own MQTT 3.1.1 client, own implicit-FTPS client, own SSDP listener, own camera clients; all TLS via PrinterTls with TOFU certificate pinning. org.json for JSON.",
@@ -28,7 +28,8 @@
       "viewmodels": [
         "app/src/main/java/com/fearmikey/handyprinter/ui/printer/PrinterViewModel.kt",
         "app/src/main/java/com/fearmikey/handyprinter/ui/files/FilesViewModel.kt",
-        "app/src/main/java/com/fearmikey/handyprinter/ui/setup/AddPrinterViewModel.kt"
+        "app/src/main/java/com/fearmikey/handyprinter/ui/setup/AddPrinterViewModel.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/send/SendFileViewModel.kt"
       ],
       "domain": "app/src/main/java/com/fearmikey/handyprinter/printer/",
       "data": "app/src/main/java/com/fearmikey/handyprinter/data/",
@@ -38,7 +39,7 @@
   },
   "core_entry_points": {
     "application": "app/src/main/java/com/fearmikey/handyprinter/HandyPrinterApp.kt (AppContainer, notification channels)",
-    "main_activity": "app/src/main/java/com/fearmikey/handyprinter/MainActivity.kt (Compose host; starts PrintMonitorService while visible and a print is active)",
+    "main_activity": "app/src/main/java/com/fearmikey/handyprinter/MainActivity.kt (Compose host, singleTop; installSplashScreen() before super.onCreate (manifest theme Theme.HandyPrinter.Starting -> postSplashScreenTheme Theme.HandyPrinter); applies AppSettings themeMode/dynamicColor/pureBlack to HandyPrinterTheme and re-runs enableEdgeToEdge with SystemBarStyle.auto so system bar icons follow the in-app light/dark choice; passes VIEW/SEND intents to SendFileViewModel in onCreate (fresh start only) and onNewIntent; starts PrintMonitorService while visible and a print is active)",
     "android_manifest": "app/src/main/AndroidManifest.xml",
     "build_files": [
       "app/build.gradle.kts",
@@ -49,12 +50,13 @@
       "app/proguard-rules.pro",
       "scripts/build-release.sh"
     ],
+    "variant_source_sets": "app/src/debug/java (printer simulator) and app/src/release/java (no-op Simulators stub) must keep the same Simulators API.",
     "fdroid_metadata": "fastlane/metadata/android/en-US/{title,short_description,full_description}.txt, changelogs/<code>.txt, images/ (not yet provided)"
   },
   "feature_map": {
     "navigation": {
       "files": ["app/src/main/java/com/fearmikey/handyprinter/ui/AppRoot.kt"],
-      "notes": "Bottom bar tabs Printer / Files / Settings; add/edit printer as a saved string route. Requests ACCESS_LOCAL_NETWORK (API 37+) and POST_NOTIFICATIONS (33+) at start."
+      "notes": "AnimatedContent over the screen key (\"main\" / \"send\" / \"add\" / \"edit:<id>\"): full-screen routes fade + slide in from the end and back out (main tabs themselves switch without animation so the camera player never runs twice). MainTabs composable holds the tab shell; PrinterScreen's 'Edit presets' switches to the Settings tab; FilesScreen gets onAddPrinter for its empty state. Tabs Printer / Files / Settings: bottom NavigationBar, or a NavigationRail when the window is >= 600 dp wide and wider than tall (content then pads for bottom/end nav-bar insets itself); add/edit printer as a saved string route, then the send-to-printer screen while SendFileViewModel.incoming is set; an Uploaded event calls FilesViewModel.reveal and switches to Files. The shell applies and consumes only the bottom inset so each tab's TopAppBar pads for the status bar. Requests ACCESS_LOCAL_NETWORK (API 37+) and POST_NOTIFICATIONS (33+) at start."
     },
     "printer_setup_and_discovery": {
       "files": [
@@ -63,16 +65,17 @@
         "app/src/main/java/com/fearmikey/handyprinter/net/SsdpDiscovery.kt",
         "app/src/main/java/com/fearmikey/handyprinter/printer/PrinterProbe.kt"
       ],
-      "notes": "SSDP NOTIFY listener (UDP 2021 + multicast 239.255.255.250:1990) plus M-SEARCH; manual IP/access code; probe logs in once via MQTT before saving, learns serial from certificate CN and pins the cert fingerprint."
+      "notes": "UI: discovered printers as OutlinedCards (model, IP, LAN/cloud StatusChip, selected = form host); IP field validated live with isPlausibleHost (internal, unit-tested; IPv4 or host name); access code shows n/8 counter and a soft hint (not blocking); error shown as a card; numbered setup steps. SSDP NOTIFY listener (UDP 2021 + multicast 239.255.255.250:1990) plus M-SEARCH; manual IP/access code; probe logs in once via MQTT before saving, learns serial from certificate CN and pins the cert fingerprint."
     },
     "printer_connection": {
       "files": [
         "app/src/main/java/com/fearmikey/handyprinter/printer/ConnectionManager.kt",
         "app/src/main/java/com/fearmikey/handyprinter/printer/PrinterConnection.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/printer/ConnectionError.kt",
         "app/src/main/java/com/fearmikey/handyprinter/net/MqttClient.kt",
         "app/src/main/java/com/fearmikey/handyprinter/net/PrinterTls.kt"
       ],
-      "notes": "MQTT over TLS 8883, user bblp / access code, subscribe device/<serial>/report, get_version + pushall on connect, ping every 15 s, reconnect with backoff; stops retrying on auth failure or certificate change (user must act)."
+      "notes": "MQTT over TLS 8883, user bblp / access code, subscribe device/<serial>/report, get_version + pushall on connect, ping every 15 s, reconnect with backoff; stops retrying on auth failure or certificate change (user must act). Failures are data, not text: ConnectionStatus.Failed / AuthFailed and ProbeResult.Error carry a ConnectionError (Refused(MQTT code) / NoAnswer(host, port) / UnknownHost / Other(raw exception text)), built by ConnectionError.from(throwable, host, port); UI resolves it with textRes/textArgs (conn_error_* in strings_printer.xml) via displayText() in composables or describe(context) in ViewModels."
     },
     "status_and_controls": {
       "files": [
@@ -84,7 +87,7 @@
         "app/src/main/java/com/fearmikey/handyprinter/printer/ReportParser.kt",
         "app/src/main/java/com/fearmikey/handyprinter/printer/PrinterCommands.kt"
       ],
-      "notes": "Printer picker, connection banners (retry / edit / trust new certificate), job card (progress, layers, ETA, pause/resume/stop with confirm), HMS + print error codes, nozzle/bed/chamber temps (M104/M140/M141), fans (M106 P1/P2/P3), speed levels, chamber light, XYZ jog + home, extrude/retract, timelapse/recording toggles, calibration, raw G-code console, printer info."
+      "notes": "UX: Print / Control / Filament are a HorizontalPager synced with the PrimaryTabRow (swipe or tap; each page scrolls independently). Top bar camera toggle persists AppSettings.cameraHidden; hidden = CameraView not composed (stream stopped), tabs take the full height. Every command emits a confirmation message (snackbar via collectLatest so a new one replaces the current one); haptics on pause/resume/stop/jog/home. Preheat chips (AppSettings.tempPresets) set nozzle + bed together via PrinterViewModel.preheat, plus 'Cool down'; both disabled while printing with a hint; nozzle/bed ValueDialogs show the presets as chips. Hints explain disabled speed buttons, unload/load and unreported timelapse/recording switches. Visuals: job card with animated progress ring, state StatusChip, layer / remaining / done-at stat pills, red outlined Stop + destructive confirm; temperature tiles with heat-to-target bar (heating / ok colors); connection banners with icon + title; pulsing status dot while connecting; empty state via EmptyState; rounded camera frame. Layout: portrait = 16:9 camera on top (capped at 45% of height) above the Print/Control/Filament tabs; wide landscape (>= 600 dp, wider than tall) = camera pane left (55%, letterboxed 16:9) and tabs right. Printer picker, connection banners (retry / edit / trust new certificate), job card (progress, layers, ETA, pause/resume/stop with confirm), HMS + print error codes, nozzle/bed/chamber temps (M104/M140/M141), fans (M106 P1/P2/P3), speed levels, chamber light, XYZ jog + home, extrude/retract, timelapse/recording toggles, calibration, raw G-code console, printer info."
     },
     "camera": {
       "files": [
@@ -95,16 +98,26 @@
     },
     "ams_filament": {
       "files": ["app/src/main/java/com/fearmikey/handyprinter/ui/printer/FilamentTab.kt"],
-      "notes": "AMS units with humidity/temperature, 4 trays each, external spool, current tray highlight; load (ams_change_filament target), unload (255), edit type/color (ams_filament_setting with generic GFx99 profiles)."
+      "notes": "AMS units with humidity/temperature pills (humidity % colored ok <35 / warn <55 / error; the 1..5 level stays neutral), 4 SpoolTiles each (spool graphic with hub, type, remaining bar (warn color <15 %), 'In use' + primary border/tint for the loaded tray, merged a11y description), external spool tile with details + 'Edit filament'. Tray dialog: spool icon, detail rows, filled Load button (disabled while printing or if already loaded). Edit dialog: live spool preview, check marks on the chosen material chip and color swatch; load (ams_change_filament target), unload (255), edit type/color (ams_filament_setting with generic GFx99 profiles)."
     },
     "storage_and_printing_files": {
       "files": [
         "app/src/main/java/com/fearmikey/handyprinter/ui/files/FilesScreen.kt",
         "app/src/main/java/com/fearmikey/handyprinter/ui/files/FilesViewModel.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/files/FindModelsDialog.kt",
         "app/src/main/java/com/fearmikey/handyprinter/net/FtpsClient.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/net/PrinterStorage.kt",
         "app/src/main/java/com/fearmikey/handyprinter/files/ThreeMf.kt"
       ],
-      "notes": "Implicit FTPS 990 (TLS 1.2, session reuse on data channel): browse with quick folders, upload via SAF (optionally print after), download via SAF, delete. Print dialog reads slice_info.config + plate PNG from the .3mf: plate choice, time/weight, filament->AMS mapping (auto-suggested by material and color), bed leveling / flow / vibration / timelapse options; project_file or gcode_file command."
+      "notes": "Screen: EmptyState when no printer (Add printer) or empty folder, error card with Retry, tappable breadcrumbs (Storage > dir > ...), transfer card with percent and bytes, tinted IconBadge per file type, visible Print button on .3mf/.gcode rows (Download/Delete in the overflow, delete confirm is destructive). Print options are a ModalBottomSheet (PrintSheet, state from rememberBottomSheetState(Hidden, {Hidden, Expanded})): large plate preview, plate chips, time/weight pills, filament mapping with swatches, option switches, Cancel / Print buttons; unsliced .3mf (ProjectInfo.sliced == false) shows a warning and disables Print. FilesViewModel talks to the PrinterStorage interface via PrinterConnection.openStorage() (connected FtpsClient, or the debug simulator's in-memory storage); it holds (acquires) the printer's connection while the print dialog is open so AMS state is live, and the dialog re-suggests AMS use/mapping when AMS data arrives late. reveal() selects a printer + folder and opens the print dialog with an already parsed project (used after a shared-file upload). 'Find models' (top bar) lists MakerWorld / Printables / Thingiverse and opens them in the external browser only; the app itself never fetches them. ThreeMf.read bounds slice_info.config to 4 MB, downsamples plate PNGs to <=1024 px, and sets ProjectInfo.sliced from Metadata/plate_<n>.gcode entries. a superseded listing rethrows CancellationException instead of reporting it as an error. Implicit FTPS 990 (TLS 1.2, session reuse on data channel): browse with quick folders, upload via SAF (optionally print after), download via SAF, delete. Print dialog reads slice_info.config + plate PNG from the .3mf: plate choice, time/weight, filament->AMS mapping (auto-suggested by material and color), bed leveling / flow / vibration / timelapse options; project_file or gcode_file command."
+    },
+    "share_to_printer": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/ui/send/SendFileViewModel.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/send/SendToPrinterScreen.kt",
+        "app/src/main/AndroidManifest.xml"
+      ],
+      "notes": "'Open with' (ACTION_VIEW, content scheme), 'Share to' (ACTION_SEND, EXTRA_STREAM) and multi-file share (ACTION_SEND_MULTIPLE, up to SendFileViewModel.MAX_FILES = 20, extra files dropped with a notice) Handy Printer for .3mf / .gcode. SendFileViewModel.files is the batch (List<IncomingFile>, keyed by position; empty = screen hidden); files load one after another into cacheDir/incoming/<UUID>/<key>/; send() uploads every ready file sequentially (per-file sendError on failure, uploaded files leave the batch) and emits Uploaded (last file) only when all succeed; 'Upload & print' requires exactly one sendable file; each card has a remove button in multi-file batches; per-file errors, unsliced warning and upload errors show inside the file card. MIME filters: 3MF types, text/x.gcode, text/x-gcode and application/octet-stream (browsers often use it for .3mf); printableName() then requires a .3mf/.gcode name or a specific MIME type and sanitizes the name. Only content:// URIs are read (file:// rejected so nothing can point into app-private storage). The file is copied to cacheDir/incoming/<per-ViewModel UUID>/ (leftovers older than 6 h removed) so it outlives the URI grant, parsed with ThreeMf for preview, and deleted after upload/dismiss/onCleared. Screen: file card (plate thumbnail, size, plates, time, weight), warning + disabled 'Upload & print' for unsliced .3mf, printer radio list (default selected printer; 'Add printer' when none), target folder (Storage / Models / Cache), progress, Upload / Upload & print. Upload acquires the target connection and uses PrinterConnection.openStorage(); on success emits Uploaded -> AppRoot -> FilesViewModel.reveal(print dialog when 'Upload & print')."
     },
     "background_monitoring_notifications": {
       "files": [
@@ -112,7 +125,7 @@
         "app/src/main/java/com/fearmikey/handyprinter/service/Notifications.kt",
         "app/src/main/res/drawable/ic_stat_printer.xml"
       ],
-      "notes": "connectedDevice foreground service started from MainActivity while a print is active; ongoing progress notification; event notifications on finish / failed / paused / new serious HMS; stops 60 s after all printers are idle."
+      "notes": "connectedDevice foreground service started from MainActivity while a print is active; ongoing progress notification (status in the title, e.g. '<printer>: Printing 42%', task/ETA in the text, because collapsed progress notifications can drop the text); event notifications on finish / failed / paused / new serious HMS; stops 60 s after all printers are idle."
     },
     "settings": {
       "files": [
@@ -126,8 +139,14 @@
         "set_bg_monitor": "AppSettings.backgroundMonitor (default true)",
         "set_notify_finish": "AppSettings.notifyOnFinish (default true)",
         "set_notify_error": "AppSettings.notifyOnError (default true)",
-        "set_confirm": "AppSettings.confirmPrintActions (default true)"
-      }
+        "set_confirm": "AppSettings.confirmPrintActions (default true)",
+        "set_theme_mode": "AppSettings.themeMode: ThemeMode SYSTEM / LIGHT / DARK, stored by enum name (default SYSTEM)",
+        "set_dynamic_color": "AppSettings.dynamicColor: Material You wallpaper colors, Android 12+ only (default false)",
+        "set_pure_black": "AppSettings.pureBlack: true-black surfaces in dark mode (default false)",
+        "set_temp_presets": "AppSettings.tempPresets: JSON array of TempPreset {name, nozzle 0..300, bed 0..120}; TempPreset.toJson/fromJson (clamps, null on garbage -> DEFAULTS PLA 220/60, PETG 250/80, ABS 260/100, TPU 230/40); max 8",
+        "set_camera_hidden": "AppSettings.cameraHidden: printer-screen camera hidden (default false)"
+      },
+      "notes": "Temperature presets section: list (tap to edit, delete), Add preset (up to TempPreset.MAX_PRESETS), Reset to defaults with confirm; PresetDialog validates name and ranges. Sections: Printers, Appearance (theme segmented button, wallpaper colors switch shown only when supportsDynamicColor, pure black switch disabled in forced Light), Notifications, Controls, About. SettingSwitch rows are a single toggleable (Role.Switch, optional enabled) so the label is announced with the switch and the whole row is tappable."
     },
     "theme_and_resources": {
       "files": [
@@ -138,28 +157,45 @@
         "app/src/main/res/mipmap-anydpi/ic_launcher.xml",
         "app/src/main/res/mipmap-anydpi/ic_launcher_round.xml",
         "app/src/main/res/values/strings.xml",
+        "app/src/main/res/values/strings_common.xml",
+        "app/src/main/res/values/strings_domain.xml",
+        "app/src/main/res/values/strings_printer.xml",
+        "app/src/main/res/values/strings_files.xml",
+        "app/src/main/res/values/strings_app.xml",
         "app/src/main/res/values/colors.xml",
         "app/src/main/res/values/themes.xml",
         "app/src/main/res/values-night/themes.xml",
+        "app/src/main/res/values-night/colors.xml",
         "app/src/main/res/xml/backup_rules.xml",
         "app/src/main/res/xml/data_extraction_rules.xml"
       ],
-      "notes": "Original vector launcher icon (generic printer), green Material 3 scheme."
+      "notes": "Original vector launcher icon (generic printer). Theme.kt: full hand-tuned Material 3 light and dark tonal schemes around the brand green (all roles incl. surfaceContainer*), optional pure-black dark variant, optional dynamic color (API 31+), custom Shapes (6/10/16/22/30 dp) and Typography (SemiBold titles). StatusColors (ok/warn/error/idle/heating/info) are @Composable getters resolving a per-mode StatusPalette via a CompositionLocal, so they only work inside composition. ThemeMode.isDark() maps the setting to a boolean. Common.kt shared components: SectionCard (optional leading icon), IconBadge, StatusChip, EmptyState, ConfirmDialog (optional icon, destructive = error-colored confirm), ValueDialog; formatBytes / formatMinutes (Resources overloads for ViewModels/service, @Composable overloads via LocalResources; unit_* / duration_* strings in strings_common.xml). window_background colors (values / values-night) match the Compose surfaces for the launch frame. values/themes.xml also defines Theme.HandyPrinter.Starting (parent Theme.SplashScreen.IconBackground: window_background, ic_launcher_foreground on ic_launcher_background, postSplashScreenTheme Theme.HandyPrinter), set on MainActivity in the manifest. Enum labels (GcodeState / SpeedLevel / CameraMode labelRes, PrinterState.stageLabelRes via STAGES map) are string resources in strings_domain.xml."
+    },
+    "debug_printer_simulator": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/printer/SimulatedPrinter.kt",
+        "app/src/debug/java/com/fearmikey/handyprinter/printer/Simulators.kt",
+        "app/src/debug/java/com/fearmikey/handyprinter/printer/sim/SimulatedP1S.kt",
+        "app/src/debug/java/com/fearmikey/handyprinter/printer/sim/SimStorage.kt",
+        "app/src/release/java/com/fearmikey/handyprinter/printer/Simulators.kt"
+      ],
+      "notes": "Debug builds only. A printer with host 'simulator.invalid' (reserved TLD, never resolves) is backed by an in-process fake P1S instead of the network: PrinterConnection.simulator replaces the MQTT session (reports still go through ReportParser, commands are real PrinterCommands JSON), FilesViewModel uses its in-memory storage (seeded .3mf projects with slice_info + plate PNGs, a .gcode, a timelapse), CameraView draws its frames. P1-style delta pushes, thermal model, prepare stages, compressed ~3 min jobs, AMS load/unload/edit, speed, light, fans, timelapse/recording, calibration. Settings shows 'Add simulated P1S (debug)' and per-simulator test events (runout, HMS alert, fail, finish now, clear errors, 10x speed); PrinterProbe accepts the host so the add/edit form works. The release source set's Simulators is a no-op stub (always null), so none of this ships in release builds. Simulator state is in memory and resets when the process restarts."
     },
     "tests": {
-      "files": ["app/src/test/java/com/fearmikey/handyprinter/ProtocolTest.kt"],
-      "notes": "JVM unit tests (org.json test dependency): FTP LIST parsing, camera auth packet, fan %, HMS formatting, incremental report merge."
+      "files": ["app/src/test/java/com/fearmikey/handyprinter/ProtocolTest.kt", "app/src/test/java/com/fearmikey/handyprinter/UiLogicTest.kt"],
+      "notes": "JVM unit tests (org.json test dependency): FTP LIST parsing, camera auth packet, fan %, HMS formatting, incremental report merge, shared-file name/type check (SendFileViewModel.printableName). UiLogicTest: TempPreset JSON round trip / clamping, isPlausibleHost, ConnectionError.from mapping and text resources."
     }
   },
   "known_gaps_and_stubs": [
-    "Not yet tested against real printers: protocol details follow community documentation (OpenBambuAPI, ha-bambulab behaviour), verify on X1/P1/A1/H2D hardware.",
+    "Partially verified on hardware: on a P1S, MQTT/TLS connect + certificate pinning, FTPS file browsing, AMS status, printer controls/settings and the TLS JPEG camera stream (port 6000) work (owner-tested 2026-12-02). Still unverified on P1S: starting a print, calibration. X1/A1/H2D untested; protocol details there follow community documentation (OpenBambuAPI, ha-bambulab behaviour).",
     "RTSPS camera relies on Media3 RTSP tolerating rtsps:// Content-Base URIs through the loopback proxy; unverified on hardware.",
     "project_file print start uses url 'ftp://<path>'; some firmware may expect 'file:///sdcard/<path>'.",
     "Calibration option bits (bed=2, vibration=4, motor noise=8) and H2D packed extruder temperatures are unverified.",
     "PrinterModel.fromSerial prefixes are heuristics; only used when the model code is unknown.",
     "No skip-objects, no AI-detector (xcam) toggles, no firmware update, no current-job thumbnail, no HMS description text (codes only; the descriptions database is vendor-owned).",
     "Printers in cloud mode with newer 'authorization control' firmware need LAN Only + Developer mode; the app can't control them otherwise.",
-    "UI strings are inline in Compose, not in strings.xml (no translations yet).",
-    "fastlane images (icon.png, featureGraphic.png, screenshots) not provided yet."
+    "UI text is in string resources (values/strings*.xml) but there are no translations yet. Still inline English: debug-only simulator labels, axis labels (X+/Y-/Z+), 'AMS' and model / website names, raw system exception text passed through ConnectionError.Other / FTPS error fallbacks, and MqttAuthException's own message (no longer shown in the UI).",
+    "fastlane images (icon.png, featureGraphic.png, screenshots) not provided yet.",
+    "The application/octet-stream share filters make Handy Printer show up for any generic binary file; non-.3mf/.gcode files are rejected with a message. Multi-file shares typed */* (some senders use it for mixed batches) don't list Handy Printer. Multi-file sharing is untested on a device."
   ]
 }

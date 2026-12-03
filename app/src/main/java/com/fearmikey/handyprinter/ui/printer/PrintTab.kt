@@ -1,7 +1,12 @@
 package com.fearmikey.handyprinter.ui.printer
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,18 +16,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.DeviceThermostat
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,28 +58,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.data.PrinterConfig
 import com.fearmikey.handyprinter.printer.GcodeState
 import com.fearmikey.handyprinter.printer.PrinterState
 import com.fearmikey.handyprinter.printer.SpeedLevel
-import com.fearmikey.handyprinter.service.formatMinutes
+import com.fearmikey.handyprinter.ui.common.formatMinutes
 import com.fearmikey.handyprinter.ui.common.ConfirmDialog
+import com.fearmikey.handyprinter.ui.common.IconBadge
 import com.fearmikey.handyprinter.ui.common.SectionCard
+import com.fearmikey.handyprinter.ui.common.StatusChip
 import com.fearmikey.handyprinter.ui.common.ValueDialog
 import com.fearmikey.handyprinter.ui.theme.StatusColors
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun PrintTab(vm: PrinterViewModel, cfg: PrinterConfig) {
+fun PrintTab(vm: PrinterViewModel, cfg: PrinterConfig, onEditPresets: () -> Unit) {
     val s by vm.state.collectAsState()
     if (s.printErrorFormatted != null || s.hms.isNotEmpty()) AlertsCard(s)
     JobCard(vm, s)
-    TemperatureCard(vm, s, cfg)
+    TemperatureCard(vm, s, cfg, onEditPresets)
     FansCard(vm, s, cfg)
     SpeedLightCard(vm, s)
 }
@@ -70,42 +95,50 @@ fun PrintTab(vm: PrinterViewModel, cfg: PrinterConfig) {
 @Composable
 private fun JobCard(vm: PrinterViewModel, s: PrinterState) {
     var confirm by remember { mutableStateOf<String?>(null) }
+    val haptics = LocalHapticFeedback.current
+    val showProgress = s.gcodeState.isActive || s.gcodeState == GcodeState.FINISH
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.ViewInAr, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            if (showProgress) {
+                ProgressRing(s.progress, stateColor(s.gcodeState))
+            } else {
+                IconBadge(Icons.Default.ViewInAr, size = 64.dp)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    s.taskName.ifBlank { if (s.gcodeState.isActive) "Print job" else "No active print" },
+                    s.taskName.ifBlank { stringResource(if (s.gcodeState.isActive) R.string.print_job else R.string.print_no_active) },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val sub = buildList {
-                    add(s.gcodeState.label)
-                    if (s.gcodeState.isActive) s.stageLabel?.takeIf { it != "Printing" }?.let { add(it) }
-                }.joinToString(" · ")
-                Text(sub, style = MaterialTheme.typography.bodyMedium, color = stateColor(s.gcodeState))
-            }
-            if (s.gcodeState.isActive || s.gcodeState == GcodeState.FINISH) {
-                Text("${s.progress}%", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                StatusChip(stringResource(s.gcodeState.labelRes), stateColor(s.gcodeState))
+                if (s.gcodeState.isActive && s.stageId != 0) {
+                    s.stageLabelRes?.let {
+                        Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
-        if (s.gcodeState.isActive || s.gcodeState == GcodeState.FINISH) {
+        if (showProgress) {
+            Spacer(Modifier.height(16.dp))
+            LinearProgressIndicator(
+                progress = { s.progress / 100f },
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+                color = stateColor(s.gcodeState),
+                strokeCap = StrokeCap.Round,
+            )
             Spacer(Modifier.height(12.dp))
-            LinearProgressIndicator(progress = { s.progress / 100f }, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            Row {
-                Text(
-                    if (s.totalLayers > 0) "Layer ${s.layer} / ${s.totalLayers}" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (s.totalLayers > 0) {
+                    JobStat(Icons.Default.Layers, stringResource(R.string.print_layer), "${s.layer} / ${s.totalLayers}", Modifier.weight(1f))
+                }
                 if (s.gcodeState.isActive && s.remainingMinutes > 0) {
                     val eta = DateFormat.getTimeInstance(DateFormat.SHORT)
                         .format(Date(System.currentTimeMillis() + s.remainingMinutes * 60_000L))
-                    Text("${formatMinutes(s.remainingMinutes)} left · done ~$eta", style = MaterialTheme.typography.bodySmall)
+                    JobStat(Icons.Default.Schedule, stringResource(R.string.print_remaining), formatMinutes(s.remainingMinutes), Modifier.weight(1f))
+                    JobStat(Icons.Default.Flag, stringResource(R.string.print_done_at), eta, Modifier.weight(1f))
                 }
             }
         }
@@ -113,27 +146,74 @@ private fun JobCard(vm: PrinterViewModel, s: PrinterState) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (s.gcodeState == GcodeState.PAUSE) {
-                    FilledTonalButton(onClick = vm::resume, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Resume")
+                    FilledTonalButton(
+                        onClick = { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.resume() },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.print_resume))
                     }
                 } else {
                     FilledTonalButton(
-                        onClick = { if (vm.confirmActions) confirm = "pause" else vm.pause() },
+                        onClick = {
+                            if (vm.confirmActions) confirm = "pause"
+                            else { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.pause() }
+                        },
                         modifier = Modifier.weight(1f),
-                    ) { Icon(Icons.Default.Pause, null); Spacer(Modifier.width(4.dp)); Text("Pause") }
+                    ) { Icon(Icons.Default.Pause, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.print_pause)) }
                 }
                 OutlinedButton(
-                    onClick = { if (vm.confirmActions) confirm = "stop" else vm.stop() },
+                    onClick = {
+                        if (vm.confirmActions) confirm = "stop"
+                        else { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.stop() }
+                    },
                     modifier = Modifier.weight(1f),
-                ) { Icon(Icons.Default.Stop, null); Spacer(Modifier.width(4.dp)); Text("Stop") }
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                ) { Icon(Icons.Default.Stop, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.print_stop)) }
             }
         }
     }
     when (confirm) {
-        "pause" -> ConfirmDialog("Pause print?", "The printer parks the toolhead and keeps heating.", "Pause",
-            onConfirm = vm::pause, onDismiss = { confirm = null })
-        "stop" -> ConfirmDialog("Stop print?", "The current print will be cancelled. This can't be undone.", "Stop",
-            onConfirm = vm::stop, onDismiss = { confirm = null })
+        "pause" -> ConfirmDialog(stringResource(R.string.print_pause_confirm_title), stringResource(R.string.print_pause_confirm_text), stringResource(R.string.print_pause),
+            onConfirm = { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.pause() },
+            onDismiss = { confirm = null }, icon = Icons.Default.Pause)
+        "stop" -> ConfirmDialog(stringResource(R.string.print_stop_confirm_title), stringResource(R.string.print_stop_confirm_text), stringResource(R.string.print_stop),
+            onConfirm = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.stop() },
+            onDismiss = { confirm = null }, icon = Icons.Default.Stop, destructive = true)
+    }
+}
+
+@Composable
+private fun ProgressRing(percent: Int, color: androidx.compose.ui.graphics.Color) {
+    val animated by animateFloatAsState(percent / 100f, label = "progress")
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            progress = { animated },
+            modifier = Modifier.size(64.dp),
+            color = color,
+            strokeWidth = 6.dp,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            strokeCap = StrokeCap.Round,
+        )
+        Text("$percent%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun JobStat(icon: ImageVector, label: String, value: String, modifier: Modifier) {
+    Row(
+        modifier
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 
@@ -148,25 +228,28 @@ private fun stateColor(st: GcodeState) = when (st) {
 
 @Composable
 private fun AlertsCard(s: PrinterState) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
         Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.onErrorContainer)
                 Spacer(Modifier.width(8.dp))
-                Text("Printer alerts", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                Text(stringResource(R.string.print_alerts_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
             }
             s.printErrorFormatted?.let {
-                Text("Print error $it", color = MaterialTheme.colorScheme.onErrorContainer)
+                Text(stringResource(R.string.print_error, it), color = MaterialTheme.colorScheme.onErrorContainer)
             }
             s.hms.forEach {
                 Text(
-                    "${it.severity} · ${it.module} · HMS ${it.formatted}",
+                    stringResource(R.string.print_hms_line, it.severity, it.module, it.formatted),
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
             Text(
-                "Look the code up on the printer's screen or in the printer wiki for details.",
+                stringResource(R.string.print_alerts_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
@@ -177,32 +260,68 @@ private fun AlertsCard(s: PrinterState) {
 private enum class TempTarget { NOZZLE, BED, CHAMBER }
 
 @Composable
-private fun TemperatureCard(vm: PrinterViewModel, s: PrinterState, cfg: PrinterConfig) {
+private fun TemperatureCard(vm: PrinterViewModel, s: PrinterState, cfg: PrinterConfig, onEditPresets: () -> Unit) {
     var editing by remember { mutableStateOf<TempTarget?>(null) }
-    SectionCard("Temperatures") {
+    val settings by vm.settings.collectAsState()
+    val presets = settings.tempPresets
+    SectionCard(stringResource(R.string.print_temperatures), icon = Icons.Default.Thermostat) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TempTile("Nozzle", s.nozzleTemp, s.nozzleTarget, Modifier.weight(1f)) { editing = TempTarget.NOZZLE }
-            TempTile("Bed", s.bedTemp, s.bedTarget, Modifier.weight(1f)) { editing = TempTarget.BED }
+            TempTile(stringResource(R.string.print_nozzle), s.nozzleTemp, s.nozzleTarget, Modifier.weight(1f)) { editing = TempTarget.NOZZLE }
+            TempTile(stringResource(R.string.print_bed), s.bedTemp, s.bedTarget, Modifier.weight(1f)) { editing = TempTarget.BED }
             val chamberSettable = cfg.model.chamberSensor && s.chamberTarget != null
             if (s.chamberTemp != null || cfg.model.chamberSensor) {
-                TempTile("Chamber", s.chamberTemp ?: 0f, s.chamberTarget ?: 0f, Modifier.weight(1f),
+                TempTile(stringResource(R.string.print_chamber), s.chamberTemp ?: 0f, s.chamberTarget ?: 0f, Modifier.weight(1f),
                     onClick = if (chamberSettable) ({ editing = TempTarget.CHAMBER }) else null)
             }
         }
         if (s.nozzles.size > 1) {
             Spacer(Modifier.height(8.dp))
             Text(
-                s.nozzles.joinToString("   ") { "Nozzle ${it.index + 1}: ${it.temp.toInt()}/${it.target.toInt()} °C" },
+                s.nozzles.map {
+                    stringResource(R.string.print_nozzle_n, it.index + 1, it.temp.toInt(), it.target.toInt())
+                }.joinToString("   "),
                 style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        // One tap heats nozzle + bed for a material; disabled mid-print so a job can't be ruined by a stray tap.
+        val idle = !s.gcodeState.isActive
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.print_preheat), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            TextButton(onClick = onEditPresets) { Text(stringResource(R.string.print_edit_presets)) }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            presets.forEach { p ->
+                AssistChip(
+                    onClick = { vm.preheat(p) },
+                    enabled = idle,
+                    label = { Text(stringResource(R.string.print_preset_chip, p.name, p.nozzle, p.bed)) },
+                    leadingIcon = { Icon(Icons.Default.LocalFireDepartment, null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+            }
+            if (s.nozzleTarget > 0 || s.bedTarget > 0) {
+                AssistChip(
+                    onClick = vm::coolDown,
+                    enabled = idle,
+                    label = { Text(stringResource(R.string.print_cool_down)) },
+                    leadingIcon = { Icon(Icons.Default.AcUnit, null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+            }
+        }
+        if (!idle) {
+            Text(
+                stringResource(R.string.print_presets_busy_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
     when (editing) {
-        TempTarget.NOZZLE -> ValueDialog("Nozzle target", s.nozzleTarget.toInt(), 0..300, 5, "°C",
-            vm::setNozzle) { editing = null }
-        TempTarget.BED -> ValueDialog("Bed target", s.bedTarget.toInt(), 0..120, 5, "°C",
-            vm::setBed) { editing = null }
-        TempTarget.CHAMBER -> ValueDialog("Chamber target", (s.chamberTarget ?: 0f).toInt(), 0..65, 5, "°C",
+        TempTarget.NOZZLE -> ValueDialog(stringResource(R.string.print_nozzle_target), s.nozzleTarget.toInt(), 0..300, 5, "°C",
+            vm::setNozzle, presets = presets.map { it.name to it.nozzle }, onDismiss = { editing = null })
+        TempTarget.BED -> ValueDialog(stringResource(R.string.print_bed_target), s.bedTarget.toInt(), 0..120, 5, "°C",
+            vm::setBed, presets = presets.map { it.name to it.bed }, onDismiss = { editing = null })
+        TempTarget.CHAMBER -> ValueDialog(stringResource(R.string.print_chamber_target), (s.chamberTarget ?: 0f).toInt(), 0..65, 5, "°C",
             vm::setChamber) { editing = null }
         null -> Unit
     }
@@ -210,23 +329,41 @@ private fun TemperatureCard(vm: PrinterViewModel, s: PrinterState, cfg: PrinterC
 
 @Composable
 private fun TempTile(label: String, temp: Float, target: Float, modifier: Modifier, onClick: (() -> Unit)?) {
+    val heating = target > 0 && temp < target - 2
+    val accent = when {
+        heating -> StatusColors.heating
+        target > 0 -> StatusColors.ok
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val clickLabel = stringResource(R.string.print_set_target, label)
     Card(
-        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClickLabel = clickLabel, onClick = onClick) else Modifier),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.DeviceThermostat, null, Modifier.size(16.dp),
-                    tint = if (target > 0 && temp < target - 2) StatusColors.heating else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(label, style = MaterialTheme.typography.labelMedium)
+                Icon(Icons.Default.DeviceThermostat, null, Modifier.size(16.dp), tint = accent)
+                Spacer(Modifier.width(2.dp))
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Spacer(Modifier.height(4.dp))
             Text("${temp.toInt()}°", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                if (target > 0) "→ ${target.toInt()}°" else "off",
+                if (target > 0) "→ ${target.toInt()}°" else stringResource(R.string.value_off),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (target > 0) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            val fraction = if (target > 0) (temp / target).coerceIn(0f, 1f) else 0f
+            val animated by animateFloatAsState(fraction, label = "heat")
+            LinearProgressIndicator(
+                progress = { animated },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = accent,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                strokeCap = StrokeCap.Round,
+                drawStopIndicator = {},
             )
         }
     }
@@ -235,28 +372,32 @@ private fun TempTile(label: String, temp: Float, target: Float, modifier: Modifi
 @Composable
 private fun FansCard(vm: PrinterViewModel, s: PrinterState, cfg: PrinterConfig) {
     var editing by remember { mutableStateOf<Int?>(null) }
-    SectionCard("Fans") {
+    SectionCard(stringResource(R.string.print_fans), icon = Icons.Default.Air) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FanTile("Part", s.partFan, Modifier.weight(1f)) { editing = 1 }
-            FanTile("Aux", s.auxFan, Modifier.weight(1f)) { editing = 2 }
-            if (cfg.model.enclosed) FanTile("Chamber", s.chamberFan, Modifier.weight(1f)) { editing = 3 }
+            FanTile(stringResource(R.string.print_fan_part), s.partFan, Modifier.weight(1f)) { editing = 1 }
+            FanTile(stringResource(R.string.print_fan_aux), s.auxFan, Modifier.weight(1f)) { editing = 2 }
+            if (cfg.model.enclosed) FanTile(stringResource(R.string.print_chamber), s.chamberFan, Modifier.weight(1f)) { editing = 3 }
         }
     }
     editing?.let { fan ->
         val current = when (fan) { 1 -> s.partFan; 2 -> s.auxFan; else -> s.chamberFan }
-        val name = when (fan) { 1 -> "Part cooling fan"; 2 -> "Auxiliary fan"; else -> "Chamber fan" }
+        val name = stringResource(
+            when (fan) { 1 -> R.string.print_fan_part_cooling; 2 -> R.string.print_fan_auxiliary; else -> R.string.printer_fan_chamber },
+        )
         ValueDialog(name, current, 0..100, 10, "%", { vm.setFan(fan, it) }) { editing = null }
     }
 }
 
 @Composable
 private fun FanTile(label: String, percent: Int, modifier: Modifier, onClick: () -> Unit) =
-    InfoTile(Icons.Default.Air, label, if (percent > 0) "$percent%" else "Off", modifier, onClick)
+    InfoTile(Icons.Default.Air, label, if (percent > 0) "$percent%" else stringResource(R.string.value_off), modifier, onClick)
 
 @Composable
 private fun InfoTile(icon: ImageVector, label: String, value: String, modifier: Modifier, onClick: () -> Unit) {
+    val clickLabel = stringResource(R.string.print_set_value, label)
     Card(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(onClickLabel = clickLabel, onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(Modifier.padding(12.dp)) {
@@ -272,14 +413,9 @@ private fun InfoTile(icon: ImageVector, label: String, value: String, modifier: 
 
 @Composable
 private fun SpeedLightCard(vm: PrinterViewModel, s: PrinterState) {
-    SectionCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Speed, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(8.dp))
-            Text("Print speed", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text("${s.speed.percent}%", style = MaterialTheme.typography.bodyMedium)
-        }
-        Spacer(Modifier.height(8.dp))
+    SectionCard(stringResource(R.string.print_speed), icon = Icons.Default.Speed, action = {
+        Text("${s.speed.percent}%", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    }) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             SpeedLevel.entries.forEachIndexed { i, level ->
                 SegmentedButton(
@@ -287,17 +423,29 @@ private fun SpeedLightCard(vm: PrinterViewModel, s: PrinterState) {
                     onClick = { vm.setSpeed(level) },
                     shape = SegmentedButtonDefaults.itemShape(i, SpeedLevel.entries.size),
                     enabled = s.gcodeState.isActive,
-                    label = { Text(level.label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                    label = { Text(stringResource(level.labelRes), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
                 )
             }
+        }
+        if (!s.gcodeState.isActive) {
+            Text(
+                stringResource(R.string.print_speed_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             val on = s.chamberLight == true
-            Icon(if (on) Icons.Default.Lightbulb else Icons.Outlined.Lightbulb, null,
-                tint = if (on) StatusColors.warn else MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(8.dp))
-            Text("Chamber light", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            IconBadge(
+                if (on) Icons.Default.Lightbulb else Icons.Outlined.Lightbulb,
+                size = 32.dp,
+                tint = if (on) StatusColors.warn else MaterialTheme.colorScheme.onSurfaceVariant,
+                container = if (on) StatusColors.warn.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.print_chamber_light), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Switch(checked = on, onCheckedChange = vm::setLight)
         }
     }

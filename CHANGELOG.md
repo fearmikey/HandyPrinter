@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1] - 2026-12-02
+
+### Added
+- Open or share `.3mf` / `.gcode` files (up to 20 at once) from a browser or file manager to Handy Printer: choose printer and folder, upload, and optionally start the print.
+- Preheat presets (PLA, PETG, ABS, TPU by default, editable in Settings) and a Cool down action.
+- Appearance settings: system / light / dark theme, wallpaper colors (Android 12+) and pure black dark mode.
+- Option to hide the camera on the printer screen.
+- "Find models" links to popular model sites (opened in your browser).
+- Launch screen.
+
+### Improved
+- Redesigned printer, files, filament, setup and settings screens; swipe between Print / Control / Filament.
+- Tablet and landscape layouts with a navigation rail and the camera beside the controls.
+- Print options as a bottom sheet with a larger plate preview; unsliced projects are flagged and can't be started.
+- Confirmation messages and haptic feedback for printer commands.
+- Clearer connection error messages and setup form validation.
+- Progress notification shows the status in the title so it stays visible when collapsed.
+- All UI text moved to string resources, ready for translation.
+
+### Fixed
+- AMS mapping in the print dialog now updates when AMS data arrives late.
+- Large `.3mf` files no longer risk running out of memory when reading plate previews.
+
 ## [1.0.0] - 2026-12-02
 
 ### Added

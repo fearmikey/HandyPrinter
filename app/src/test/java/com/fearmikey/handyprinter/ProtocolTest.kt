@@ -6,6 +6,7 @@ import com.fearmikey.handyprinter.printer.GcodeState
 import com.fearmikey.handyprinter.printer.HmsAlert
 import com.fearmikey.handyprinter.printer.ReportParser
 import com.fearmikey.handyprinter.printer.SpeedLevel
+import com.fearmikey.handyprinter.ui.send.SendFileViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -15,6 +16,19 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class ProtocolTest {
+    @Test
+    fun sharedFileNames() {
+        fun name(raw: String?, mime: String?) = SendFileViewModel.printableName(raw, mime)
+        assertEquals("benchy.gcode.3mf", name("benchy.gcode.3mf", "application/octet-stream"))
+        assertEquals("part.GCODE", name("part.GCODE", null))
+        assertEquals("model.3mf", name(null, "model/3mf"))
+        assertEquals("cube.gcode", name("cube", "text/x.gcode"))
+        assertEquals("evil.3mf", name("../../evil.3mf", null))
+        assertEquals("a_b.3mf", name("a:b.3mf", null))
+        assertNull(name("photo.jpg", "application/octet-stream"))
+        assertNull(name("noext", "application/octet-stream"))
+    }
+
     @Test
     fun parsesUnixListLines() {
         val f = FtpsClient.parseListLine("-rw-r--r--    1 0        0        1234567 Mar 04 12:30 my part v2.3mf", "/cache")

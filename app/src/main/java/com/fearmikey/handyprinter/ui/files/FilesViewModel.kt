@@ -3,17 +3,20 @@ package com.fearmikey.handyprinter.ui.files
 import android.app.Application
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.appContainer
 import com.fearmikey.handyprinter.data.PrinterConfig
 import com.fearmikey.handyprinter.files.ProjectInfo
 import com.fearmikey.handyprinter.files.ThreeMf
-import com.fearmikey.handyprinter.net.FtpsClient
+import com.fearmikey.handyprinter.net.PrinterStorage
 import com.fearmikey.handyprinter.net.RemoteFile
 import com.fearmikey.handyprinter.printer.PrinterCommands
 import com.fearmikey.handyprinter.printer.PrinterState
 import com.fearmikey.handyprinter.printer.Tray
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -48,6 +52,8 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     private val container = app.appContainer
     private val store = container.store
     private val ftpLock = Mutex()
+
+    private fun str(@StringRes id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
     val printer: StateFlow<PrinterConfig?> = combine(store.printers, store.selectedId) { list, id ->
         list.firstOrNull { it.id == id } ?: list.firstOrNull()
@@ -94,15 +100,44 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun <T> withFtp(block: (FtpsClient) -> T): T = ftpLock.withLock {
+    private suspend fun <T> withFtp(block: (PrinterStorage) -> T): T = ftpLock.withLock {
         withContext(Dispatchers.IO) {
-            val p = printer.value ?: error("No printer selected")
-            val conn = container.connections.get(p.id) ?: error("No printer selected")
-            FtpsClient(p.host, p.accessCode, conn.newTls()).use { ftp ->
-                ftp.connect()
-                block(ftp)
+            val p = printer.value ?: error(str(R.string.files_error_no_printer))
+            val conn = container.connections.get(p.id) ?: error(str(R.string.files_error_no_printer))
+            conn.openStorage().use(block)
+        }
+    }
+
+    /**
+     * Shows a file that was just uploaded from outside the Files tab (share / "Open with"):
+     * switches to [printerId] and [dir], and opens the print dialog with the already parsed
+     * [project] when [print] is set. Safe whichever order the printer-change collector runs in.
+     */
+    fun reveal(printerId: String, dir: String, file: RemoteFile, project: ProjectInfo?, print: Boolean) {
+        viewModelScope.launch {
+            store.select(printerId)
+            printer.first { it?.id == printerId }
+            lastPrinterId = printerId
+            _dir.value = dir.ifEmpty { "/" }
+            refresh()
+            if (print) {
+                holdConnection(printerId)
+                _printRequest.value = PrintRequest(file, project, loading = false)
             }
         }
+    }
+
+    // Keeps the target printer's session (and so its AMS state) alive while the print dialog is open.
+    private var heldId: String? = null
+
+    private fun holdConnection(id: String?) {
+        if (heldId == id) return
+        heldId?.let { container.connections.release(it) }
+        heldId = id?.takeIf { container.connections.acquire(it) != null }
+    }
+
+    override fun onCleared() {
+        holdConnection(null)
     }
 
     fun open(path: String) {
@@ -123,35 +158,38 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             _error.value = null
             try {
                 _files.value = withFtp { it.list(_dir.value) }
+            } catch (e: CancellationException) {
+                // Superseded by a newer listing: leave error/loading to that one.
+                throw e
             } catch (e: Exception) {
                 _error.value = friendly(e)
-            } finally {
-                _loading.value = false
             }
+            _loading.value = false
         }
     }
 
     fun delete(file: RemoteFile) = viewModelScope.launch {
         try {
             withFtp { it.delete(file.path) }
-            _messages.tryEmit("Deleted ${file.name}")
+            _messages.tryEmit(str(R.string.files_msg_deleted, file.name))
             refresh()
         } catch (e: Exception) {
-            _messages.tryEmit("Delete failed: ${friendly(e)}")
+            _messages.tryEmit(str(R.string.files_msg_delete_failed, friendly(e)))
         }
     }
 
     fun download(file: RemoteFile, target: Uri) = viewModelScope.launch {
         try {
-            _transfer.value = Transfer("Downloading ${file.name}", 0, file.size)
+            val label = str(R.string.files_downloading, file.name)
+            _transfer.value = Transfer(label, 0, file.size)
             withFtp { ftp ->
                 getApplication<Application>().contentResolver.openOutputStream(target)?.use { out ->
-                    ftp.download(file.path, out) { _transfer.value = Transfer("Downloading ${file.name}", it, file.size) }
-                } ?: error("Can't write to the selected file")
+                    ftp.download(file.path, out) { _transfer.value = Transfer(label, it, file.size) }
+                } ?: error(str(R.string.files_error_cant_write))
             }
-            _messages.tryEmit("Saved ${file.name}")
+            _messages.tryEmit(str(R.string.files_msg_saved, file.name))
         } catch (e: Exception) {
-            _messages.tryEmit("Download failed: ${friendly(e)}")
+            _messages.tryEmit(str(R.string.files_msg_download_failed, friendly(e)))
         } finally {
             _transfer.value = null
         }
@@ -167,17 +205,18 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         val dir = _dir.value.trimEnd('/')
         val path = "$dir/${name.replace('/', '_')}"
         try {
-            _transfer.value = Transfer("Uploading $name", 0, size)
+            val label = str(R.string.files_uploading, name)
+            _transfer.value = Transfer(label, 0, size)
             withFtp { ftp ->
                 resolver.openInputStream(source)?.use { input ->
-                    ftp.upload(path, input) { _transfer.value = Transfer("Uploading $name", it, size) }
-                } ?: error("Can't read the selected file")
+                    ftp.upload(path, input) { _transfer.value = Transfer(label, it, size) }
+                } ?: error(str(R.string.files_error_cant_read))
             }
-            _messages.tryEmit("Uploaded $name")
+            _messages.tryEmit(str(R.string.files_msg_uploaded, name))
             refresh()
             if (printAfter) preparePrint(RemoteFile(name, path, false, size, ""))
         } catch (e: Exception) {
-            _messages.tryEmit("Upload failed: ${friendly(e)}")
+            _messages.tryEmit(str(R.string.files_msg_upload_failed, friendly(e)))
         } finally {
             _transfer.value = null
         }
@@ -185,6 +224,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Downloads a .3mf to the cache to read its plates, filaments and thumbnails. */
     fun preparePrint(file: RemoteFile) {
+        holdConnection(printer.value?.id)
         if (!file.name.endsWith(".3mf", true)) {
             _printRequest.value = PrintRequest(file, null, loading = false)
             return
@@ -206,6 +246,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissPrint() {
         _printRequest.value = null
+        holdConnection(null)
     }
 
     fun startPrint(
@@ -236,8 +277,8 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
                     if (!sent) kotlinx.coroutines.delay(500)
                 }
             }
-            _messages.tryEmit(if (sent) "Print started: ${file.name}" else "Not connected to the printer")
-            if (sent) _printRequest.value = null
+            _messages.tryEmit(if (sent) str(R.string.files_msg_print_started, file.name) else str(R.string.not_connected))
+            if (sent) dismissPrint()
         } finally {
             container.connections.release(p.id)
         }
@@ -269,14 +310,20 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun friendly(e: Exception): String = when {
-        e.message?.contains("530") == true -> "Login rejected: check the access code"
-        e is java.net.SocketTimeoutException -> "The printer did not answer (is it on and in LAN mode?)"
-        e is java.net.ConnectException -> "Can't connect to the printer's storage (port 990)"
+        e.message?.contains("530") == true -> str(R.string.files_error_login_rejected)
+        e is java.net.SocketTimeoutException -> str(R.string.files_error_timeout)
+        e is java.net.ConnectException -> str(R.string.files_error_connect)
         else -> e.message ?: e.javaClass.simpleName
     }
 
     companion object {
-        val QUICK_DIRS = listOf("/" to "Storage", "/cache" to "Cache", "/model" to "Models", "/timelapse" to "Timelapse")
+        /** Shortcut folders: path to @StringRes label. */
+        val QUICK_DIRS: List<Pair<String, Int>> = listOf(
+            "/" to R.string.files_dir_storage,
+            "/cache" to R.string.files_dir_cache,
+            "/model" to R.string.files_dir_models,
+            "/timelapse" to R.string.files_dir_timelapse,
+        )
         val EXTERNAL_SLOT = Tray.EXTERNAL_TRAY_INDEX
     }
 }

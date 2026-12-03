@@ -7,6 +7,43 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONArray
+import org.json.JSONObject
+
+/** One-tap heating preset (nozzle + bed target), editable in Settings. */
+data class TempPreset(val name: String, val nozzle: Int, val bed: Int) {
+    companion object {
+        val DEFAULTS = listOf(
+            TempPreset("PLA", 220, 60),
+            TempPreset("PETG", 250, 80),
+            TempPreset("ABS", 260, 100),
+            TempPreset("TPU", 230, 40),
+        )
+        const val MAX_PRESETS = 8
+        val NOZZLE_RANGE = 0..300
+        val BED_RANGE = 0..120
+
+        fun toJson(list: List<TempPreset>): String = JSONArray().apply {
+            list.forEach { put(JSONObject().put("name", it.name).put("nozzle", it.nozzle).put("bed", it.bed)) }
+        }.toString()
+
+        fun fromJson(raw: String?): List<TempPreset>? = raw?.let {
+            runCatching {
+                val arr = JSONArray(it)
+                (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    TempPreset(
+                        o.getString("name").take(16),
+                        o.getInt("nozzle").coerceIn(NOZZLE_RANGE),
+                        o.getInt("bed").coerceIn(BED_RANGE),
+                    )
+                }
+            }.getOrNull()
+        }
+    }
+}
+
+/** App color mode: follow the system setting or force light / dark. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 data class AppSettings(
     /** Keep a foreground service connected to printers that are printing, with notifications. */
@@ -15,6 +52,15 @@ data class AppSettings(
     val notifyOnError: Boolean = true,
     /** Ask before stop / pause, like the official app. */
     val confirmPrintActions: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Material You colors from the wallpaper (Android 12+) instead of the app's green palette. */
+    val dynamicColor: Boolean = false,
+    /** True black background in dark mode (OLED). */
+    val pureBlack: Boolean = false,
+    /** Heating presets shown as chips on the Print tab and in the temperature dialogs. */
+    val tempPresets: List<TempPreset> = TempPreset.DEFAULTS,
+    /** Camera hidden on the printer screen (also stops the stream). */
+    val cameraHidden: Boolean = false,
 )
 
 /**
@@ -68,6 +114,11 @@ class PrinterStore(context: Context) {
             putBoolean("set_notify_finish", s.notifyOnFinish)
             putBoolean("set_notify_error", s.notifyOnError)
             putBoolean("set_confirm", s.confirmPrintActions)
+            putString("set_theme_mode", s.themeMode.name)
+            putBoolean("set_dynamic_color", s.dynamicColor)
+            putBoolean("set_pure_black", s.pureBlack)
+            putString("set_temp_presets", TempPreset.toJson(s.tempPresets))
+            putBoolean("set_camera_hidden", s.cameraHidden)
         }
     }
 
@@ -76,6 +127,12 @@ class PrinterStore(context: Context) {
         notifyOnFinish = prefs.getBoolean("set_notify_finish", true),
         notifyOnError = prefs.getBoolean("set_notify_error", true),
         confirmPrintActions = prefs.getBoolean("set_confirm", true),
+        themeMode = prefs.getString("set_theme_mode", null)
+            ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.SYSTEM,
+        dynamicColor = prefs.getBoolean("set_dynamic_color", false),
+        pureBlack = prefs.getBoolean("set_pure_black", false),
+        tempPresets = TempPreset.fromJson(prefs.getString("set_temp_presets", null)) ?: TempPreset.DEFAULTS,
+        cameraHidden = prefs.getBoolean("set_camera_hidden", false),
     )
 
     private fun loadPrinters(): List<PrinterConfig> {

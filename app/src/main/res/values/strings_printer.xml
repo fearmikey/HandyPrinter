@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Printer (device) screen: top bar, status banner, Print / Control / Filament tabs, camera, ViewModel messages. -->
+<resources>
+    <!-- Printer screen -->
+    <string name="printer_show_camera">Show camera</string>
+    <string name="printer_hide_camera">Hide camera</string>
+    <string name="printer_refresh_status">Refresh status</string>
+    <string name="printer_tab_print">Print</string>
+    <string name="printer_tab_control">Control</string>
+    <string name="printer_tab_filament">Filament</string>
+    <!-- Printer model · connection status -->
+    <string name="printer_model_status">%1$s · %2$s</string>
+    <string name="printer_status_connected">Connected (LAN)</string>
+    <string name="printer_status_connecting">Connecting…</string>
+    <string name="printer_status_offline">Offline</string>
+    <string name="printer_status_reconnecting">Reconnecting</string>
+    <string name="printer_status_access_denied">Access denied</string>
+    <string name="printer_status_certificate_changed">Certificate changed</string>
+    <string name="printer_banner_unreachable_title">Can\'t reach the printer</string>
+    <string name="printer_banner_retry_now">Retry now</string>
+    <!-- %1$s: error message from the printer -->
+    <string name="printer_banner_auth_text">%1$s. The access code changes when LAN mode is toggled on the printer.</string>
+    <string name="printer_banner_edit_printer">Edit printer</string>
+    <!-- %1$s: new certificate fingerprint -->
+    <string name="printer_banner_cert_text">The printer presented a different TLS certificate than the one pinned on first connection (expected after a factory reset or mainboard swap). New fingerprint:\n%1$s</string>
+    <string name="printer_banner_trust_cert">Trust new certificate</string>
+    <!-- Connection / login errors (setup probe and status banner). No trailing period: printer_banner_auth_text adds one. -->
+    <string name="conn_error_wrong_code">Wrong access code</string>
+    <string name="conn_error_not_authorized">Not authorized (is LAN Only mode / Developer mode enabled on the printer?)</string>
+    <!-- %1$d: MQTT CONNACK return code -->
+    <string name="conn_error_refused">The printer refused the connection (code %1$d)</string>
+    <!-- %1$s: host, %2$d: port -->
+    <string name="conn_error_no_answer">No answer from %1$s on port %2$d. Is the printer on and on the same network?</string>
+    <string name="conn_error_unknown_host">Unknown host %1$s</string>
+    <!-- %1$s: technical error text from the system, not translated -->
+    <string name="conn_error_other">%1$s</string>
+    <string name="printer_empty_title">No printer yet</string>
+    <string name="printer_empty_message">Handy Printer talks to your printer directly over your local network: no account, no cloud. Enable LAN Only mode on the printer, then add it here.</string>
+
+    <!-- ViewModel confirmations -->
+    <string name="printer_msg_pausing">Pausing print</string>
+    <string name="printer_msg_resuming">Resuming print</string>
+    <string name="printer_msg_stopping">Stopping print</string>
+    <!-- %1$s: speed level name, %2$d: percent -->
+    <string name="printer_msg_speed_set">Speed set to %1$s (%2$d%%)</string>
+    <string name="printer_msg_light_on">Chamber light on</string>
+    <string name="printer_msg_light_off">Chamber light off</string>
+    <string name="printer_msg_nozzle_target">Nozzle target set to %1$d °C</string>
+    <string name="printer_msg_nozzle_off">Nozzle heater off</string>
+    <string name="printer_msg_bed_target">Bed target set to %1$d °C</string>
+    <string name="printer_msg_bed_off">Bed heater off</string>
+    <string name="printer_msg_chamber_target">Chamber target set to %1$d °C</string>
+    <string name="printer_msg_chamber_off">Chamber heater off</string>
+    <string name="printer_fan_part">Part fan</string>
+    <string name="printer_fan_aux">Aux fan</string>
+    <string name="printer_fan_chamber">Chamber fan</string>
+    <!-- %1$s: fan name, %2$d: percent -->
+    <string name="printer_msg_fan_set">%1$s set to %2$d%%</string>
+    <string name="printer_msg_fan_off">%1$s off</string>
+    <!-- %1$s: preset name, %2$d: nozzle °C, %3$d: bed °C -->
+    <string name="printer_msg_preheating">Preheating for %1$s: nozzle %2$d °C, bed %3$d °C</string>
+    <string name="printer_msg_heaters_off">Heaters off</string>
+    <string name="printer_msg_homing">Homing</string>
+    <string name="printer_msg_heat_first">Heat the nozzle to at least 170 °C first</string>
+    <string name="printer_msg_gcode_sent">G-code sent</string>
+    <!-- %1$s: filament type -->
+    <string name="printer_msg_loading">Loading %1$s</string>
+    <string name="printer_msg_filament_default">filament</string>
+    <string name="printer_msg_unloading">Unloading filament</string>
+    <string name="printer_msg_filament_updated">Filament updated</string>
+    <string name="printer_msg_calibration_started">Calibration started</string>
+    <string name="printer_msg_timelapse_on">Timelapse on</string>
+    <string name="printer_msg_timelapse_off">Timelapse off</string>
+    <string name="printer_msg_recording_on">Recording on</string>
+    <string name="printer_msg_recording_off">Recording off</string>
+
+    <!-- Print tab -->
+    <string name="print_job">Print job</string>
+    <string name="print_no_active">No active print</string>
+    <string name="print_layer">Layer</string>
+    <string name="print_remaining">Remaining</string>
+    <string name="print_done_at">Done at</string>
+    <string name="print_resume">Resume</string>
+    <string name="print_pause">Pause</string>
+    <string name="print_stop">Stop</string>
+    <string name="print_pause_confirm_title">Pause print?</string>
+    <string name="print_pause_confirm_text">The printer parks the toolhead and keeps heating.</string>
+    <string name="print_stop_confirm_title">Stop print?</string>
+    <string name="print_stop_confirm_text">The current print will be cancelled. This can\'t be undone.</string>
+    <string name="print_alerts_title">Printer alerts</string>
+    <!-- %1$s: formatted error code -->
+    <string name="print_error">Print error %1$s</string>
+    <!-- %1$s: severity, %2$s: module, %3$s: HMS code -->
+    <string name="print_hms_line">%1$s · %2$s · HMS %3$s</string>
+    <string name="print_alerts_hint">Look the code up on the printer\'s screen or in the printer wiki for details.</string>
+    <string name="print_temperatures">Temperatures</string>
+    <string name="print_nozzle">Nozzle</string>
+    <string name="print_bed">Bed</string>
+    <string name="print_chamber">Chamber</string>
+    <!-- %1$d: nozzle number, %2$d: current °C, %3$d: target °C -->
+    <string name="print_nozzle_n">Nozzle %1$d: %2$d/%3$d °C</string>
+    <string name="print_preheat">Preheat</string>
+    <string name="print_edit_presets">Edit presets</string>
+    <!-- %1$s: preset name, %2$d: nozzle °, %3$d: bed ° -->
+    <string name="print_preset_chip">%1$s · %2$d/%3$d°</string>
+    <string name="print_cool_down">Cool down</string>
+    <string name="print_presets_busy_hint">Presets are available when no print is running. Tap a tile to change a single target.</string>
+    <string name="print_nozzle_target">Nozzle target</string>
+    <string name="print_bed_target">Bed target</string>
+    <string name="print_chamber_target">Chamber target</string>
+    <!-- Accessibility click label; %1$s: Nozzle / Bed / Chamber -->
+    <string name="print_set_target">Set %1$s target</string>
+    <string name="print_fans">Fans</string>
+    <string name="print_fan_part">Part</string>
+    <string name="print_fan_aux">Aux</string>
+    <string name="print_fan_part_cooling">Part cooling fan</string>
+    <string name="print_fan_auxiliary">Auxiliary fan</string>
+    <!-- Accessibility click label; %1$s: tile name -->
+    <string name="print_set_value">Set %1$s</string>
+    <string name="print_speed">Print speed</string>
+    <string name="print_speed_hint">Speed can be changed while a print is running.</string>
+    <string name="print_chamber_light">Chamber light</string>
+
+    <!-- Control tab -->
+    <string name="control_busy_hint">Motion controls are disabled while a print is running.</string>
+    <string name="control_axes">Axes</string>
+    <string name="control_step_mm">%1$d mm</string>
+    <string name="control_home_all">Home all axes</string>
+    <string name="control_bed">Bed</string>
+    <string name="control_extruder">Extruder</string>
+    <!-- %1$d: current nozzle °C -->
+    <string name="control_extruder_hint">Nozzle %1$d °C. Extruding needs at least 170 °C.</string>
+    <string name="control_retract_10">Retract 10 mm</string>
+    <string name="control_extrude_10">Extrude 10 mm</string>
+    <string name="control_camera_recording">Camera &amp; recording</string>
+    <string name="control_timelapse">Timelapse</string>
+    <string name="control_record_storage">Record to storage</string>
+    <string name="control_greyed_hint">Greyed-out options haven\'t been reported by the printer yet (or it doesn\'t support them).</string>
+    <string name="control_maintenance">Maintenance</string>
+    <string name="control_calibration_button">Calibration…</string>
+    <string name="control_printer_info">Printer info</string>
+    <string name="control_info_model">Model</string>
+    <string name="control_info_serial">Serial</string>
+    <string name="control_unknown">unknown</string>
+    <string name="control_info_ip">IP address</string>
+    <string name="control_info_firmware">Firmware</string>
+    <string name="control_info_nozzle">Nozzle</string>
+    <!-- %1$s: diameter, %2$s: nozzle type -->
+    <string name="control_nozzle_value">%1$s mm %2$s</string>
+    <string name="control_info_wifi">Wi-Fi signal</string>
+    <string name="control_info_storage">Storage</string>
+    <string name="control_storage_inserted">Inserted</string>
+    <string name="control_storage_not_inserted">Not inserted</string>
+    <string name="control_send_gcode">Send G-code</string>
+    <string name="control_gcode_placeholder">e.g. M106 P1 S255</string>
+    <string name="control_send">Send</string>
+    <string name="control_calibration">Calibration</string>
+    <string name="control_calibration_hint">Clear the build plate before starting.</string>
+    <string name="control_cal_bed">Bed leveling</string>
+    <string name="control_cal_vibration">Vibration compensation</string>
+    <string name="control_cal_motor">Motor noise cancellation</string>
+    <string name="control_start">Start</string>
+
+    <!-- Filament tab -->
+    <string name="filament_no_ams">No AMS detected. The external spool can still be configured below.</string>
+    <string name="filament_external_spool">External spool</string>
+    <!-- Short slot label for the external spool -->
+    <string name="filament_ext_label">Ext</string>
+    <string name="filament_not_set">Not set</string>
+    <!-- %1$d: min °C, %2$d: max °C -->
+    <string name="filament_nozzle_range">Nozzle %1$d–%2$d °C</string>
+    <string name="filament_edit">Edit filament</string>
+    <string name="filament_unload_current">Unload current filament</string>
+    <string name="filament_load_busy_hint">Loading and unloading are available when no print is running.</string>
+    <!-- %1$d: AMS unit number -->
+    <string name="filament_ams_unit">AMS %1$d</string>
+    <!-- %1$d: humidity level 1..5 -->
+    <string name="filament_humidity_level">Level %1$d/5</string>
+    <!-- %1$s: humidity percentage or level -->
+    <string name="filament_humidity">Humidity %1$s</string>
+    <!-- Accessibility description parts, joined with ", " -->
+    <string name="filament_desc_slot">Slot %1$s</string>
+    <string name="filament_desc_empty">empty</string>
+    <string name="filament_desc_remaining">%1$d%% remaining</string>
+    <string name="filament_desc_in_use">in use</string>
+    <string name="filament_options">Filament options</string>
+    <string name="filament_empty">Empty</string>
+    <string name="filament_in_use">In use</string>
+    <!-- %1$d: AMS unit number, %2$s: slot letter -->
+    <string name="filament_tray_name">AMS %1$d · slot %2$s</string>
+    <string name="filament_no_info">No filament information.</string>
+    <string name="filament_material">Material</string>
+    <string name="filament_color">Color</string>
+    <string name="filament_nozzle">Nozzle</string>
+    <string name="filament_remaining">Remaining</string>
+    <string name="filament_status">Status</string>
+    <string name="filament_loaded_toolhead">Loaded in the toolhead</string>
+    <string name="filament_loading_busy">Loading is unavailable while printing.</string>
+    <string name="filament_load">Load</string>
+    <!-- %1$s: hex color -->
+    <string name="filament_choose_color">Choose color #%1$s</string>
+
+    <!-- Camera -->
+    <string name="camera_disabled">Camera disabled for this printer</string>
+    <string name="camera_waiting">Waiting for printer connection…</string>
+    <string name="camera_paused">Live view paused</string>
+    <string name="camera_toggle_live">Toggle live view</string>
+    <string name="camera_fullscreen">Full screen</string>
+    <string name="camera_unavailable">Camera unavailable</string>
+    <string name="camera_printer">Printer camera</string>
+    <string name="camera_connecting">Connecting to camera…</string>
+    <!-- %1$s: player error code name -->
+    <string name="camera_stream_error">Camera stream error: %1$s. Is LAN live view enabled on the printer?</string>
+</resources>

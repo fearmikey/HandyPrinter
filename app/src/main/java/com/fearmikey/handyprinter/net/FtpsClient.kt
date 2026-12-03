@@ -1,7 +1,6 @@
 package com.fearmikey.handyprinter.net
 
 import java.io.ByteArrayOutputStream
-import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -29,7 +28,7 @@ class FtpsClient(
     private val host: String,
     private val accessCode: String,
     private val tls: PrinterTls,
-) : Closeable {
+) : PrinterStorage {
     private lateinit var control: SSLSocket
     private lateinit var ctlIn: InputStream
     private lateinit var ctlOut: OutputStream
@@ -47,7 +46,7 @@ class FtpsClient(
         expect(command("TYPE I"), 200)
     }
 
-    fun list(dir: String): List<RemoteFile> {
+    override fun list(dir: String): List<RemoteFile> {
         val bytes = ByteArrayOutputStream()
         transfer("LIST ${dir.ifEmpty { "/" }}") { data -> data.inputStream.copyTo(bytes) }
         val base = dir.trimEnd('/')
@@ -58,11 +57,11 @@ class FtpsClient(
             .toList()
     }
 
-    fun download(path: String, out: OutputStream, onProgress: (Long) -> Unit = {}) {
+    override fun download(path: String, out: OutputStream, onProgress: (Long) -> Unit) {
         transfer("RETR $path") { data -> copy(data.inputStream, out, onProgress) }
     }
 
-    fun upload(path: String, input: InputStream, onProgress: (Long) -> Unit = {}) {
+    override fun upload(path: String, input: InputStream, onProgress: (Long) -> Unit) {
         transfer("STOR $path") { data ->
             val out = data.outputStream
             copy(input, out, onProgress)
@@ -70,7 +69,9 @@ class FtpsClient(
         }
     }
 
-    fun delete(path: String) = expect(command("DELE $path"), 250)
+    override fun delete(path: String) {
+        expect(command("DELE $path"), 250)
+    }
 
     fun makeDir(path: String) {
         val r = command("MKD $path")
