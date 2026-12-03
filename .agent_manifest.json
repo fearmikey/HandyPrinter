@@ -18,7 +18,7 @@
       "persistence": "SharedPreferences 'printers' (JSON array of PrinterConfig + AppSettings), excluded from backup/transfer",
       "async": "Kotlin coroutines/Flow; blocking socket I/O on Dispatchers.IO",
       "networking": "Own MQTT 3.1.1 client, own implicit-FTPS client, own SSDP listener, own camera clients; all TLS via PrinterTls with TOFU certificate pinning. org.json for JSON.",
-      "build": "AGP 9.5.3, compileSdk 37.1, targetSdk 37, minSdk 26, Java 17; release = R8 minify + shrinkResources, unsigned; dependenciesInfo excluded; *ArtProfile* tasks disabled; reproducible builds verified by F-Droid against the signed GitHub release APKs built by scripts/build-release.sh <tag> (signing settings in the private ~/.config/handyprinter-release/release.env, which agents must never read). Release procedure: AGENTS.md > RELEASE WORKFLOW. Variant A (no native code, one universal APK)."
+      "build": "AGP 9.5.3, compileSdk 37.1, targetSdk 37, minSdk 26, Java 17; release = R8 minify + shrinkResources, unsigned; dependenciesInfo excluded; *ArtProfile* tasks disabled; reproducible builds verified by F-Droid against the signed GitHub release APKs built by scripts/build-release.sh <tag> (signing settings in the private ~/.config/handyprinter-release/release.env, which agents must never read). Release procedure: AGENTS.md > RELEASE WORKFLOW. Release signing certificate SHA-256: 89aad7c7de8ac9d1b641ecb1e74e6676523c48060f63f20acab8481830101e08 (v1.0.0 on GitHub releases). Variant A (no native code, one universal APK)."
     }
   },
   "data_flow_pattern": {
@@ -160,7 +160,6 @@
     "No skip-objects, no AI-detector (xcam) toggles, no firmware update, no current-job thumbnail, no HMS description text (codes only; the descriptions database is vendor-owned).",
     "Printers in cloud mode with newer 'authorization control' firmware need LAN Only + Developer mode; the app can't control them otherwise.",
     "UI strings are inline in Compose, not in strings.xml (no translations yet).",
-    "fastlane images (icon.png, featureGraphic.png, screenshots) not provided yet.",
-    "Release signing certificate SHA-256 unknown until the first scripts/build-release.sh run."
+    "fastlane images (icon.png, featureGraphic.png, screenshots) not provided yet."
   ]
 }
