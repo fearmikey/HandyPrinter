@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">HandyPrinter</string>
+    <string name="notif_channel_monitor">Print monitor</string>
+    <string name="notif_channel_monitor_desc">Ongoing print progress while monitoring is enabled</string>
+    <string name="notif_channel_events">Print events</string>
+    <string name="notif_channel_events_desc">Print finished, failed, paused or printer errors</string>
+</resources>

@@ -1,0 +1,36 @@
+A free and open-source companion app for Bambu Lab 3D printers that works entirely on your local network. No account, no vendor cloud and no relay servers: the app only talks to the printers you add.
+
+<b>Monitor</b>
+<ul>
+<li>Print progress, layer, remaining time and estimated finish time</li>
+<li>Nozzle, bed and chamber temperatures, fan speeds and speed level</li>
+<li>Print errors and HMS alert codes</li>
+<li>Live camera for X1/H2 (RTSP over TLS) and P1/A1 (JPEG stream) printers, with full-screen view</li>
+<li>Optional background monitoring with notifications when a print finishes, fails, pauses or raises an alert</li>
+</ul>
+
+<b>Control</b>
+<ul>
+<li>Pause, resume and stop, speed levels, temperature targets, fans and chamber light</li>
+<li>Axis jog and homing, extrude and retract, calibration, G-code console</li>
+<li>AMS: tray colors, materials, remaining filament and humidity; load, unload and edit filament</li>
+</ul>
+
+<b>Files</b>
+<ul>
+<li>Browse the printer's storage, upload sliced .3mf/.gcode files from your phone, download timelapses, delete files</li>
+<li>Start prints with plate selection, preview, time and weight estimate and filament-to-AMS mapping</li>
+</ul>
+
+<b>Setup</b>
+Turn on LAN Only mode on the printer (and Developer mode on firmware that has it), then add the printer by picking it from the list of discovered printers or entering its IP address and access code. The printer's TLS certificate is pinned on first connection.
+
+<b>Permissions</b>
+Network access (only to your printers), the Android 17 local network permission, Wi-Fi multicast (printer discovery), notifications and a foreground service (background print monitoring).
+
+<b>Privacy</b>
+No ads, no analytics, no Google Play Services. All traffic stays between your phone and your printers and is TLS-encrypted.
+
+Independent project, not affiliated with or endorsed by Bambu Lab.
+
+Source code and issue tracker: <a href="https://github.com/fearmikey/HandyPrinter">github.com/fearmikey/HandyPrinter</a>.

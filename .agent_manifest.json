@@ -1,0 +1,165 @@
+{
+  "manifest_meta": {
+    "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
+    "last_updated": "2026-12-02",
+    "app_version": "1.0.0 (versionCode 1; not released)"
+  },
+  "project": {
+    "name": "HandyPrinter",
+    "package_name": "com.fearmikey.handyprinter",
+    "license": "GPL-3.0-or-later (LICENSE at repo root). Dependencies must be GPLv3-compatible.",
+    "distribution_goal": "F-Droid. No Google Play Services, no proprietary/telemetry libraries, no prebuilt binaries checked into the repo.",
+    "purpose": "LAN-only companion app for Bambu Lab 3D printers (monitor, control, camera, AMS, storage, start prints) without the vendor cloud relay. Original UI and branding.",
+    "architecture_pattern": "Single-activity Compose app, MVVM: Compose screens -> AndroidViewModel (StateFlow) -> ConnectionManager (ref-counted PrinterConnection per printer) -> hand-written protocol clients (net/). Manual DI via AppContainer.",
+    "tech_stack": {
+      "language": "Kotlin (AGP 9 built-in Kotlin, Compose compiler plugin 2.5.0)",
+      "ui_framework": "Jetpack Compose, Material 3, material-icons-extended; Media3 ExoPlayer (+rtsp) for RTSP camera",
+      "persistence": "SharedPreferences 'printers' (JSON array of PrinterConfig + AppSettings), excluded from backup/transfer",
+      "async": "Kotlin coroutines/Flow; blocking socket I/O on Dispatchers.IO",
+      "networking": "Own MQTT 3.1.1 client, own implicit-FTPS client, own SSDP listener, own camera clients; all TLS via PrinterTls with TOFU certificate pinning. org.json for JSON.",
+      "build": "AGP 9.5.3, compileSdk 37.1, targetSdk 37, minSdk 26, Java 17; release = R8 minify + shrinkResources, unsigned; dependenciesInfo excluded; *ArtProfile* tasks disabled; reproducible builds verified by F-Droid against the signed GitHub release APKs built by scripts/build-release.sh <tag> (signing settings in the private ~/.config/handyprinter-release/release.env, which agents must never read). Release procedure: AGENTS.md > RELEASE WORKFLOW. Variant A (no native code, one universal APK)."
+    }
+  },
+  "data_flow_pattern": {
+    "description": "Printer state flows MQTT report -> ReportParser (deep merge, handles P1/A1 delta pushes) -> PrinterConnection.state StateFlow -> ViewModels -> Compose. User actions -> ViewModel -> PrinterCommands JSON -> PrinterConnection.send -> MQTT publish device/<serial>/request. Files use a short-lived FtpsClient per operation, sharing the printer's pinned TLS context.",
+    "layers": {
+      "ui": "app/src/main/java/com/fearmikey/handyprinter/ui/",
+      "viewmodels": [
+        "app/src/main/java/com/fearmikey/handyprinter/ui/printer/PrinterViewModel.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/files/FilesViewModel.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/setup/AddPrinterViewModel.kt"
+      ],
+      "domain": "app/src/main/java/com/fearmikey/handyprinter/printer/",
+      "data": "app/src/main/java/com/fearmikey/handyprinter/data/",
+      "network": "app/src/main/java/com/fearmikey/handyprinter/net/",
+      "service": "app/src/main/java/com/fearmikey/handyprinter/service/"
+    }
+  },
+  "core_entry_points": {
+    "application": "app/src/main/java/com/fearmikey/handyprinter/HandyPrinterApp.kt (AppContainer, notification channels)",
+    "main_activity": "app/src/main/java/com/fearmikey/handyprinter/MainActivity.kt (Compose host; starts PrintMonitorService while visible and a print is active)",
+    "android_manifest": "app/src/main/AndroidManifest.xml",
+    "build_files": [
+      "app/build.gradle.kts",
+      "gradle/libs.versions.toml",
+      "settings.gradle.kts",
+      "build.gradle.kts",
+      "gradle.properties",
+      "app/proguard-rules.pro",
+      "scripts/build-release.sh"
+    ],
+    "fdroid_metadata": "fastlane/metadata/android/en-US/{title,short_description,full_description}.txt, changelogs/<code>.txt, images/ (not yet provided)"
+  },
+  "feature_map": {
+    "navigation": {
+      "files": ["app/src/main/java/com/fearmikey/handyprinter/ui/AppRoot.kt"],
+      "notes": "Bottom bar tabs Printer / Files / Settings; add/edit printer as a saved string route. Requests ACCESS_LOCAL_NETWORK (API 37+) and POST_NOTIFICATIONS (33+) at start."
+    },
+    "printer_setup_and_discovery": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/ui/setup/AddPrinterScreen.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/setup/AddPrinterViewModel.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/net/SsdpDiscovery.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/printer/PrinterProbe.kt"
+      ],
+      "notes": "SSDP NOTIFY listener (UDP 2021 + multicast 239.255.255.250:1990) plus M-SEARCH; manual IP/access code; probe logs in once via MQTT before saving, learns serial from certificate CN and pins the cert fingerprint."
+    },
+    "printer_connection": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/printer/ConnectionManager.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/printer/PrinterConnection.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/net/MqttClient.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/net/PrinterTls.kt"
+      ],
+      "notes": "MQTT over TLS 8883, user bblp / access code, subscribe device/<serial>/report, get_version + pushall on connect, ping every 15 s, reconnect with backoff; stops retrying on auth failure or certificate change (user must act)."
+    },
+    "status_and_controls": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/ui/printer/PrinterScreen.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/printer/PrintTab.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/printer/ControlTab.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/printer/PrinterViewModel.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/printer/PrinterState.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/printer/ReportParser.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/printer/PrinterCommands.kt"
+      ],
+      "notes": "Printer picker, connection banners (retry / edit / trust new certificate), job card (progress, layers, ETA, pause/resume/stop with confirm), HMS + print error codes, nozzle/bed/chamber temps (M104/M140/M141), fans (M106 P1/P2/P3), speed levels, chamber light, XYZ jog + home, extrude/retract, timelapse/recording toggles, calibration, raw G-code console, printer info."
+    },
+    "camera": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/ui/printer/CameraView.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/net/CameraStreams.kt"
+      ],
+      "notes": "RTSPS (X1/H2, port 322) via loopback RtspTlsProxy + Media3 RTSP forced over TCP; JPEG stream (P1/A1, port 6000, 80-byte auth packet, 16-byte frame headers). Per-printer CameraMode override. Full-screen dialog."
+    },
+    "ams_filament": {
+      "files": ["app/src/main/java/com/fearmikey/handyprinter/ui/printer/FilamentTab.kt"],
+      "notes": "AMS units with humidity/temperature, 4 trays each, external spool, current tray highlight; load (ams_change_filament target), unload (255), edit type/color (ams_filament_setting with generic GFx99 profiles)."
+    },
+    "storage_and_printing_files": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/ui/files/FilesScreen.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/files/FilesViewModel.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/net/FtpsClient.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/files/ThreeMf.kt"
+      ],
+      "notes": "Implicit FTPS 990 (TLS 1.2, session reuse on data channel): browse with quick folders, upload via SAF (optionally print after), download via SAF, delete. Print dialog reads slice_info.config + plate PNG from the .3mf: plate choice, time/weight, filament->AMS mapping (auto-suggested by material and color), bed leveling / flow / vibration / timelapse options; project_file or gcode_file command."
+    },
+    "background_monitoring_notifications": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/service/PrintMonitorService.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/service/Notifications.kt",
+        "app/src/main/res/drawable/ic_stat_printer.xml"
+      ],
+      "notes": "connectedDevice foreground service started from MainActivity while a print is active; ongoing progress notification; event notifications on finish / failed / paused / new serious HMS; stops 60 s after all printers are idle."
+    },
+    "settings": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/ui/settings/SettingsScreen.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/data/PrinterStore.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/data/PrinterConfig.kt"
+      ],
+      "preferences": {
+        "printers_json": "List<PrinterConfig>: id, name, host, serial, accessCode, modelCode, cameraMode, certFingerprint",
+        "selected_id": "selected printer",
+        "set_bg_monitor": "AppSettings.backgroundMonitor (default true)",
+        "set_notify_finish": "AppSettings.notifyOnFinish (default true)",
+        "set_notify_error": "AppSettings.notifyOnError (default true)",
+        "set_confirm": "AppSettings.confirmPrintActions (default true)"
+      }
+    },
+    "theme_and_resources": {
+      "files": [
+        "app/src/main/java/com/fearmikey/handyprinter/ui/theme/Theme.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/common/Common.kt",
+        "app/src/main/res/drawable/ic_launcher_foreground.xml",
+        "app/src/main/res/drawable/ic_launcher_background.xml",
+        "app/src/main/res/mipmap-anydpi/ic_launcher.xml",
+        "app/src/main/res/mipmap-anydpi/ic_launcher_round.xml",
+        "app/src/main/res/values/strings.xml",
+        "app/src/main/res/values/colors.xml",
+        "app/src/main/res/values/themes.xml",
+        "app/src/main/res/values-night/themes.xml",
+        "app/src/main/res/xml/backup_rules.xml",
+        "app/src/main/res/xml/data_extraction_rules.xml"
+      ],
+      "notes": "Original vector launcher icon (generic printer), green Material 3 scheme."
+    },
+    "tests": {
+      "files": ["app/src/test/java/com/fearmikey/handyprinter/ProtocolTest.kt"],
+      "notes": "JVM unit tests (org.json test dependency): FTP LIST parsing, camera auth packet, fan %, HMS formatting, incremental report merge."
+    }
+  },
+  "known_gaps_and_stubs": [
+    "Not yet tested against real printers: protocol details follow community documentation (OpenBambuAPI, ha-bambulab behaviour), verify on X1/P1/A1/H2D hardware.",
+    "RTSPS camera relies on Media3 RTSP tolerating rtsps:// Content-Base URIs through the loopback proxy; unverified on hardware.",
+    "project_file print start uses url 'ftp://<path>'; some firmware may expect 'file:///sdcard/<path>'.",
+    "Calibration option bits (bed=2, vibration=4, motor noise=8) and H2D packed extruder temperatures are unverified.",
+    "PrinterModel.fromSerial prefixes are heuristics; only used when the model code is unknown.",
+    "No skip-objects, no AI-detector (xcam) toggles, no firmware update, no current-job thumbnail, no HMS description text (codes only; the descriptions database is vendor-owned).",
+    "Printers in cloud mode with newer 'authorization control' firmware need LAN Only + Developer mode; the app can't control them otherwise.",
+    "UI strings are inline in Compose, not in strings.xml (no translations yet).",
+    "fastlane images (icon.png, featureGraphic.png, screenshots) not provided yet.",
+    "Release signing certificate SHA-256 unknown until the first scripts/build-release.sh run."
+  ]
+}

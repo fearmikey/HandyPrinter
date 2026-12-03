@@ -1,0 +1,2 @@
+• First release: LAN-only status, controls, camera, AMS, storage browser and printing, notifications
+• No account or cloud needed; printer certificate pinned on first connection

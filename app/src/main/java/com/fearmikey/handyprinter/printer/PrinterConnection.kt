@@ -1,0 +1,186 @@
+package com.fearmikey.handyprinter.printer
+
+import com.fearmikey.handyprinter.data.PrinterConfig
+import com.fearmikey.handyprinter.data.PrinterStore
+import com.fearmikey.handyprinter.net.MqttAuthException
+import com.fearmikey.handyprinter.net.MqttClient
+import com.fearmikey.handyprinter.net.PrinterTls
+import com.fearmikey.handyprinter.net.findCertificateMismatch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.SocketTimeoutException
+import kotlin.random.Random
+
+sealed interface ConnectionStatus {
+    data object Disconnected : ConnectionStatus
+    data object Connecting : ConnectionStatus
+    data object Connected : ConnectionStatus
+    data class Failed(val message: String, val retrying: Boolean) : ConnectionStatus
+    data class AuthFailed(val message: String) : ConnectionStatus
+    data class CertificateChanged(val newFingerprint: String) : ConnectionStatus
+}
+
+/**
+ * The MQTT session with one printer (TLS port 8883, user `bblp`, password = access code).
+ * Started/stopped by [ConnectionManager] through reference counting; reconnects with backoff
+ * except on authentication or certificate errors, which need the user.
+ */
+class PrinterConnection(
+    initial: PrinterConfig,
+    private val store: PrinterStore,
+    private val scope: CoroutineScope,
+) {
+    @Volatile var config: PrinterConfig = initial
+        private set
+
+    private val _state = MutableStateFlow(PrinterState())
+    val state: StateFlow<PrinterState> = _state.asStateFlow()
+
+    private val _status = MutableStateFlow<ConnectionStatus>(ConnectionStatus.Disconnected)
+    val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
+
+    private var job: Job? = null
+    @Volatile private var client: MqttClient? = null
+    private val parser = ReportParser()
+
+    val isRunning get() = job?.isActive == true
+
+    /** A TLS context pinned to this printer's certificate, for FTPS and camera connections. */
+    fun newTls() = PrinterTls(config.certFingerprint)
+
+    fun start() {
+        if (isRunning) return
+        job = scope.launch(Dispatchers.IO) { runLoop() }
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
+        client?.close()
+        client = null
+        _status.value = ConnectionStatus.Disconnected
+    }
+
+    fun restart() {
+        stop()
+        start()
+    }
+
+    /** Called when the stored config changes; reconnects if connection-relevant fields changed. */
+    fun onConfigChanged(new: PrinterConfig) {
+        val old = config
+        config = new
+        if (isRunning && (old.host != new.host || old.accessCode != new.accessCode ||
+                old.serial != new.serial || old.certFingerprint != new.certFingerprint)
+        ) restart()
+    }
+
+    fun trustNewCertificate(fingerprint: String) {
+        store.update(config.id) { it.copy(certFingerprint = fingerprint) }
+        // onConfigChanged restarts the session once the store propagates; make sure it runs.
+        config = config.copy(certFingerprint = fingerprint)
+        restart()
+    }
+
+    /** Publishes a request payload; false when not connected. */
+    suspend fun send(payload: String): Boolean = withContext(Dispatchers.IO) {
+        val c = client ?: return@withContext false
+        runCatching { c.publish("device/${config.serial}/request", payload.toByteArray()) }.isSuccess
+    }
+
+    fun refresh() {
+        scope.launch { send(PrinterCommands.pushAll()) }
+    }
+
+    private suspend fun runLoop() {
+        var backoffMs = 2_000L
+        while (currentCoroutineContext().isActive) {
+            _status.value = ConnectionStatus.Connecting
+            val cfg = config
+            val tls = PrinterTls(cfg.certFingerprint)
+            var c: MqttClient? = null
+            try {
+                val socket = tls.connect(cfg.host, PORT, timeoutMs = 10_000)
+                socket.soTimeout = 60_000
+                c = MqttClient(socket)
+                c.connect("handyprinter-${Random.nextInt(0, Int.MAX_VALUE)}", "bblp", cfg.accessCode, KEEPALIVE_S)
+
+                // Logged in with the access code: pin the certificate (trust on first use) and
+                // learn the serial from the certificate CN if the user did not enter it.
+                val seenFp = tls.trustManager.lastSeenFingerprint
+                val cn = tls.trustManager.lastSeenCommonName
+                var serial = cfg.serial
+                if (serial.isBlank() && !cn.isNullOrBlank()) serial = cn
+                if (cfg.certFingerprint == null || serial != cfg.serial) {
+                    val updated = cfg.copy(certFingerprint = cfg.certFingerprint ?: seenFp, serial = serial)
+                    config = updated
+                    store.upsert(updated)
+                }
+
+                client = c
+                c.subscribe("device/$serial/report")
+                _status.value = ConnectionStatus.Connected
+                backoffMs = 2_000L
+                parser.reset()
+                c.publish("device/$serial/request", PrinterCommands.getVersion().toByteArray())
+                c.publish("device/$serial/request", PrinterCommands.pushAll().toByteArray())
+
+                val pinger = scope.launch(Dispatchers.IO) {
+                    while (isActive) {
+                        delay(KEEPALIVE_S * 500L)
+                        runCatching { c.ping() }
+                    }
+                }
+                try {
+                    c.readLoop { _, payload ->
+                        parser.onMessage(payload.toString(Charsets.UTF_8))?.let { _state.value = it }
+                    }
+                } finally {
+                    pinger.cancel()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!currentCoroutineContext().isActive) break
+                val mismatch = e.findCertificateMismatch()
+                when {
+                    mismatch != null -> {
+                        _status.value = ConnectionStatus.CertificateChanged(mismatch.seenFingerprint)
+                        return
+                    }
+                    e is MqttAuthException -> {
+                        _status.value = ConnectionStatus.AuthFailed(e.message ?: "Authentication failed")
+                        return
+                    }
+                    else -> {
+                        val msg = when (e) {
+                            is SocketTimeoutException -> "Printer not responding"
+                            else -> e.message ?: e.javaClass.simpleName
+                        }
+                        _status.value = ConnectionStatus.Failed(msg, retrying = true)
+                    }
+                }
+            } finally {
+                client = null
+                c?.close()
+            }
+            delay(backoffMs)
+            backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+        }
+    }
+
+    companion object {
+        const val PORT = 8883
+        const val KEEPALIVE_S = 30
+    }
+}
