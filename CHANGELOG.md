@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Zoom the camera stream: pinch to zoom up to 6x, drag to look around, double tap to zoom in on a spot or back out (also in full screen).
+
 ## [1.0.1] - 2026-12-02
 
 ### Added

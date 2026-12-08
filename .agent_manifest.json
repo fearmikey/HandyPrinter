@@ -1,7 +1,7 @@
 {
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
-    "last_updated": "2026-12-02",
+    "last_updated": "2026-12-07",
     "app_version": "1.0.1 (versionCode 2)"
   },
   "project": {
@@ -92,9 +92,10 @@
     "camera": {
       "files": [
         "app/src/main/java/com/fearmikey/handyprinter/ui/printer/CameraView.kt",
+        "app/src/main/java/com/fearmikey/handyprinter/ui/printer/CameraZoom.kt",
         "app/src/main/java/com/fearmikey/handyprinter/net/CameraStreams.kt"
       ],
-      "notes": "RTSPS (X1/H2, port 322) via loopback RtspTlsProxy + Media3 RTSP forced over TCP; JPEG stream (P1/A1, port 6000, 80-byte auth packet, 16-byte frame headers). Per-printer CameraMode override. Full-screen dialog."
+      "notes": "RTSPS (X1/H2, port 322) via loopback RtspTlsProxy + Media3 RTSP forced over TCP; JPEG stream (P1/A1, port 6000, 80-byte auth packet, 16-byte frame headers). Per-printer CameraMode override. Full-screen dialog. Zoom: ZoomableStream in CameraView applies CameraZoom (pure math, CameraZoomTest) as a graphicsLayer scale/translation: pinch 1x-6x around the fingers, pan only while zoomed (1x one-finger drags are not consumed), double tap 2.5x at the point / reset, 'N.N×' reset button top-left; zoom resets when the stream restarts. RTSP renders into a TextureView (SurfaceView ignores graphicsLayer transforms)."
     },
     "ams_filament": {
       "files": ["app/src/main/java/com/fearmikey/handyprinter/ui/printer/FilamentTab.kt"],
