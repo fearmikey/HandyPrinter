@@ -209,6 +209,9 @@
     <string name="camera_unavailable">Camera unavailable</string>
     <string name="camera_printer">Printer camera</string>
     <string name="camera_connecting">Connecting to camera…</string>
+    <string name="camera_zoom_reset">Reset zoom</string>
+    <string name="camera_zoom_level">%1$s×</string>
+    <string name="camera_zoom_hint">Printer camera. Pinch to zoom, double tap to zoom in or out.</string>
     <!-- %1$s: player error code name -->
     <string name="camera_stream_error">Camera stream error: %1$s. Is LAN live view enabled on the printer?</string>
 </resources>
