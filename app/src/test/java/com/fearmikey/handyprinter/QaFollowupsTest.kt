@@ -65,6 +65,9 @@ class QaFollowupsTest {
     fun storageErrorsMapToFriendlyConnectionErrors() {
         assertEquals(ConnectionError.Closed, FilesViewModel.storageError(SocketException("Socket closed"), "10.0.0.5"))
         assertEquals(ConnectionError.Closed, FilesViewModel.storageError(SSLException("connection closed"), "10.0.0.5"))
+        // EngineTlsChannel / FtpsClient report a dropped connection as a plain IOException.
+        assertEquals(ConnectionError.Closed, FilesViewModel.storageError(java.io.IOException("Connection closed during TLS handshake"), "10.0.0.5"))
+        assertEquals(ConnectionError.Closed, FilesViewModel.storageError(java.io.IOException("FTP control connection closed"), "10.0.0.5"))
         assertEquals(ConnectionError.FtpLoginRejected, FilesViewModel.storageError(FtpException(530, "530 Login incorrect"), "10.0.0.5"))
         assertEquals(
             ConnectionError.NoAnswer("10.0.0.5", 990),

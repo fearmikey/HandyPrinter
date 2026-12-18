@@ -97,6 +97,9 @@ sealed interface ConnectionError {
                 is EOFException -> Closed
                 is SSLException -> if (e.cause is EOFException || e.message?.contains("closed", true) == true) Closed else TlsFailed
                 is SocketException -> Closed
+                // EngineTlsChannel and FtpsClient report a dropped connection as a plain IOException.
+                is java.io.IOException -> if (e.message?.contains("closed", ignoreCase = true) == true) Closed
+                    else Other(e.message ?: e.javaClass.simpleName)
                 else -> Other(e.message ?: e.javaClass.simpleName)
             }
         }
