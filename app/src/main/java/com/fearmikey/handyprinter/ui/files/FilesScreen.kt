@@ -1,5 +1,6 @@
 package com.fearmikey.handyprinter.ui.files
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
@@ -128,7 +130,11 @@ fun FilesScreen(vm: FilesViewModel = viewModel(), onAddPrinter: () -> Unit = {})
     val transfer by vm.transfer.collectAsState()
     val printRequest by vm.printRequest.collectAsState()
     val state by vm.printerState.collectAsState()
+    val overwrite by vm.overwrite.collectAsState()
     val snackbar = remember { SnackbarHostState() }
+
+    // System Back inside a folder goes up one level (at the top, AppRoot's handler returns to the Printer tab).
+    BackHandler(enabled = printer != null && dir != "/") { vm.up() }
 
     var pendingDownload by remember { mutableStateOf<RemoteFile?>(null) }
     var confirmDelete by remember { mutableStateOf<RemoteFile?>(null) }
@@ -205,7 +211,7 @@ fun FilesScreen(vm: FilesViewModel = viewModel(), onAddPrinter: () -> Unit = {})
             }
             Breadcrumbs(dir, onOpen = vm::open)
             AnimatedVisibility(transfer != null) {
-                transfer?.let { t -> TransferCard(t.label, t.bytes, t.total) }
+                transfer?.let { t -> TransferCard(t.label, t.bytes, t.total, onCancel = vm::cancelTransfer) }
             }
             PullToRefreshBox(isRefreshing = loading, onRefresh = vm::refresh, modifier = Modifier.weight(1f)) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
@@ -276,6 +282,15 @@ fun FilesScreen(vm: FilesViewModel = viewModel(), onAddPrinter: () -> Unit = {})
             onConfirm = { vm.delete(f) }, onDismiss = { confirmDelete = null }, icon = Icons.Default.Delete, destructive = true)
     }
 
+    overwrite?.let { u ->
+        ConfirmDialog(
+            stringResource(R.string.files_overwrite_title, u.name),
+            stringResource(R.string.files_overwrite_message),
+            stringResource(R.string.files_overwrite_confirm),
+            onConfirm = vm::confirmOverwrite, onDismiss = vm::cancelOverwrite, icon = Icons.Default.Upload, destructive = true,
+        )
+    }
+
     if (showFindModels) FindModelsDialog(onDismiss = { showFindModels = false })
 
     printRequest?.let { req -> PrintSheet(req, state, vm) }
@@ -309,7 +324,7 @@ private fun Breadcrumbs(dir: String, onOpen: (String) -> Unit) {
 }
 
 @Composable
-private fun TransferCard(label: String, bytes: Long, total: Long) {
+private fun TransferCard(label: String, bytes: Long, total: Long, onCancel: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         shape = MaterialTheme.shapes.medium,
@@ -331,6 +346,9 @@ private fun TransferCard(label: String, bytes: Long, total: Long) {
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
+                }
+                IconButton(onClick = onCancel) {
+                    Icon(Icons.Default.Close, stringResource(R.string.action_cancel), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }
             if (total > 0) {

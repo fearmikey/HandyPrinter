@@ -56,6 +56,14 @@ class PrinterViewModel(app: Application) : AndroidViewModel(app) {
         .flatMapLatest { it?.status ?: flowOf(ConnectionStatus.Disconnected) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ConnectionStatus.Disconnected)
 
+    /**
+     * True while commands can reach the printer. While false the screen shows the last known
+     * state, marked as such, with the controls disabled.
+     */
+    val connected: StateFlow<Boolean> = status
+        .map { it == ConnectionStatus.Connected }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val confirmActions get() = store.settings.value.confirmPrintActions
 
     val settings: StateFlow<AppSettings> = store.settings
@@ -123,13 +131,16 @@ class PrinterViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun tempMessage(@StringRes target: Int, @StringRes off: Int, t: Int) = if (t > 0) str(target, t) else str(off)
     fun home() = send(PrinterCommands.home(), str(R.string.printer_msg_homing))
-    fun jog(axis: Char, mm: Float) = send(PrinterCommands.jog(axis, mm, if (axis == 'Z') 600 else 3000))
+    fun jog(axis: Char, mm: Float) = send(
+        PrinterCommands.jog(axis, mm, if (axis == 'Z') 600 else 3000),
+        str(R.string.printer_msg_jog, "$axis", (if (mm > 0) "+" else "") + mm.toBigDecimal().stripTrailingZeros().toPlainString()),
+    )
     fun extrude(mm: Int) {
         if (state.value.nozzleTemp < 170) {
             _messages.tryEmit(str(R.string.printer_msg_heat_first))
             return
         }
-        send(PrinterCommands.extrude(mm))
+        send(PrinterCommands.extrude(mm), str(if (mm > 0) R.string.printer_msg_extruding else R.string.printer_msg_retracting, kotlin.math.abs(mm)))
     }
     fun sendGcode(gcode: String) = send(PrinterCommands.gcode(gcode), str(R.string.printer_msg_gcode_sent))
 
@@ -143,8 +154,10 @@ class PrinterViewModel(app: Application) : AndroidViewModel(app) {
         send(PrinterCommands.unloadFilament(temp), str(R.string.printer_msg_unloading))
     }
 
-    fun setFilament(tray: Tray, type: String, color: String, min: Int, max: Int) =
-        send(PrinterCommands.setFilament(tray, type, color, min, max, FilamentPresets.infoIdx(type)), str(R.string.printer_msg_filament_updated))
+    fun setFilament(tray: Tray, type: String, color: String) {
+        val s = FilamentPresets.settingsFor(tray, type)
+        send(PrinterCommands.setFilament(tray, type, color, s.min, s.max, s.idx), str(R.string.printer_msg_filament_updated))
+    }
 
     fun calibrate(bed: Boolean, vibration: Boolean, motor: Boolean) =
         send(PrinterCommands.calibration(bed, vibration, motor), str(R.string.printer_msg_calibration_started))
@@ -174,4 +187,36 @@ object FilamentPresets {
     )
 
     fun infoIdx(type: String) = all.firstOrNull { it.type.equals(type, true) }?.idx ?: "GFL99"
+
+    /**
+     * Material chips for the edit dialog: the presets plus the tray's own type when the printer
+     * reports one that isn't a preset (PLA-CF, PETG-HF, Support...), so it can stay selected.
+     */
+    fun choicesFor(trayType: String): List<String> {
+        val types = all.map { it.type }
+        val current = trayType.trim()
+        return if (current.isEmpty() || types.any { it.equals(current, true) }) types else listOf(current) + types
+    }
+
+    /**
+     * Temperatures and `tray_info_idx` to send when a tray is saved as [type]. Keeping the tray's
+     * type keeps its own profile (vendor idx and temperatures), so changing only the color doesn't
+     * reset e.g. "PLA Basic" to generic PLA; a preset type uses the generic preset; an unknown type
+     * falls back to the tray's values, then to generic PLA.
+     */
+    fun settingsFor(tray: Tray, type: String): Preset {
+        val sameType = tray.type.isNotBlank() && tray.type.equals(type, true)
+        val trayTemps = tray.nozzleTempMin > 0 && tray.nozzleTempMax >= tray.nozzleTempMin
+        if (sameType && trayTemps && tray.infoIdx.isNotBlank()) {
+            return Preset(type, tray.nozzleTempMin, tray.nozzleTempMax, tray.infoIdx)
+        }
+        all.firstOrNull { it.type.equals(type, true) }?.let { return it }
+        val pla = all.first()
+        return Preset(
+            type,
+            if (trayTemps) tray.nozzleTempMin else pla.min,
+            if (trayTemps) tray.nozzleTempMax else pla.max,
+            tray.infoIdx.takeIf { sameType && it.isNotBlank() } ?: pla.idx,
+        )
+    }
 }

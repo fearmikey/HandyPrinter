@@ -61,6 +61,9 @@
     <string name="printer_msg_preheating">Preheating for %1$s: nozzle %2$d °C, bed %3$d °C</string>
     <string name="printer_msg_heaters_off">Heaters off</string>
     <string name="printer_msg_homing">Homing</string>
+    <string name="printer_msg_jog">Moving %1$s %2$s mm</string>
+    <string name="printer_msg_extruding">Extruding %1$d mm</string>
+    <string name="printer_msg_retracting">Retracting %1$d mm</string>
     <string name="printer_msg_heat_first">Heat the nozzle to at least 170 °C first</string>
     <string name="printer_msg_gcode_sent">G-code sent</string>
     <!-- %1$s: filament type -->
@@ -80,6 +83,8 @@
     <string name="print_layer">Layer</string>
     <string name="print_remaining">Remaining</string>
     <string name="print_done_at">Done at</string>
+    <string name="print_last_known">Last known</string>
+    <string name="print_offline_notice">Not connected. Showing the last known state; controls are off until the printer is back.</string>
     <string name="print_resume">Resume</string>
     <string name="print_pause">Pause</string>
     <string name="print_stop">Stop</string>
@@ -211,6 +216,10 @@
     <string name="camera_connecting">Connecting to camera…</string>
     <string name="camera_zoom_reset">Reset zoom</string>
     <string name="camera_zoom_level">%1$s×</string>
+    <plurals name="camera_stale">
+        <item quantity="one">No new picture for %1$d second</item>
+        <item quantity="other">No new picture for %1$d seconds</item>
+    </plurals>
     <string name="camera_zoom_hint">Printer camera. Pinch to zoom, double tap to zoom in or out.</string>
     <!-- %1$s: player error code name -->
     <string name="camera_stream_error">Camera stream error: %1$s. Is LAN live view enabled on the printer?</string>

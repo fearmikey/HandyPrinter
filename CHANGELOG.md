@@ -7,6 +7,30 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - Zoom the camera stream: pinch to zoom up to 6x, drag to look around, double tap to zoom in on a spot or back out (also in full screen).
+- Cancel button for uploads and downloads on the Files tab; a canceled upload is removed from the printer.
+- Undo after deleting a preheat preset.
+- The camera shows "No new picture for N seconds" over a frozen frame when the stream stalls.
+
+### Fixed
+
+- "Add printer" closed immediately and showed the previous printer's values after the first save; "Edit" did the same on a printer saved once. Both now open with a fresh form every time.
+- The "different certificate" warning is shown (and must be confirmed) before an edited printer is saved, instead of flashing away as the screen closed.
+- Dragging the zoomed camera turned it black until the zoom was reset.
+- Full-screen zoom works on the picture, not the black bars: double tap on a bar zooms in at the picture's edge, and panning can't push the picture off-screen.
+- Editing a filament whose type isn't in the preset list (PLA-CF, PETG-HF, Support...) crashed the app on Save. The tray's own type, temperatures and profile are now kept when only the color changes.
+- Print tab on narrow phones: "Done at" was cut off, "Remaining" wrapped mid-word and the layer count was clipped; Cool down was hidden behind the preset chips.
+- The temperature and fan dialogs show the allowed range and refuse out-of-range values instead of silently sending the maximum (999 °C became 300 °C).
+- While the printer is unreachable the Print tab shows the last known state as such, the print and machine controls are disabled, and "Done at" no longer drifts (also hidden while paused).
+- System Back goes up one folder on the Files tab, and returns to the Printer tab from Files or Settings before leaving the app.
+- Files tab uploads accept only sliced .3mf / .gcode files, ask before replacing a file of the same name and sanitize the file name.
+- Dismissing the print options while a project was still loading no longer reopens them a moment later.
+- With notifications blocked, Settings says so and links to the app's notification settings instead of showing alert switches that look on.
+- The local network permission is explained in a dismissible hint instead of a dialog on every launch; permissions are no longer requested again on rotation, and the notification prompt waits until the first printer is added.
+- Reopening the app from Recents after a share no longer brings back the old share with an expired file grant.
+- Renaming a printer (or changing its camera / model) no longer needs a live connection test.
+- "Edit presets" on the Print tab opens Settings at the presets section.
+- The launch screen follows the app's own light / dark setting.
+- Jog and extrude buttons confirm what was sent.
 
 ## [1.0.1] - 2026-12-02
 

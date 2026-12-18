@@ -1,5 +1,6 @@
 package com.fearmikey.handyprinter.ui.printer
 
+import android.graphics.Bitmap
 import android.net.Uri
 import android.view.TextureView
 import androidx.annotation.OptIn
@@ -12,6 +13,10 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -32,6 +37,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,7 +47,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -49,6 +60,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +70,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -88,8 +101,8 @@ fun CameraView(
             kind == CameraKind.NONE -> CameraMessage(stringResource(R.string.camera_disabled))
             !connected -> CameraMessage(stringResource(R.string.camera_waiting))
             !playing -> CameraMessage(stringResource(R.string.camera_paused))
-            else -> ZoomableStream(zoom, onZoom = { zoom = it }) {
-                if (kind == CameraKind.RTSPS) RtspCamera(connection) else JpegCamera(connection)
+            else -> ZoomableStream(zoom, onZoom = { zoom = it }) { onAspect ->
+                if (kind == CameraKind.RTSPS) RtspCamera(connection, onAspect) else JpegCamera(connection, onAspect)
             }
         }
         if (kind != CameraKind.NONE && connected) {
@@ -128,9 +141,16 @@ fun CameraView(
  * out. One-finger drags at 1x are left alone so the surrounding screen keeps its gestures.
  */
 @Composable
-private fun ZoomableStream(zoom: CameraZoom, onZoom: (CameraZoom) -> Unit, content: @Composable () -> Unit) {
+private fun ZoomableStream(
+    zoom: CameraZoom,
+    onZoom: (CameraZoom) -> Unit,
+    content: @Composable (onAspect: (Float) -> Unit) -> Unit,
+) {
     val current by rememberUpdatedState(zoom)
     val update by rememberUpdatedState(onZoom)
+    // Aspect ratio of the drawn picture (it is letterboxed into the view); the streams report it.
+    var aspect by remember { mutableFloatStateOf(16f / 9f) }
+    val currentAspect by rememberUpdatedState(aspect)
     val hint = stringResource(R.string.camera_zoom_hint)
     Box(
         Modifier
@@ -142,8 +162,10 @@ private fun ZoomableStream(zoom: CameraZoom, onZoom: (CameraZoom) -> Unit, conte
                     do {
                         val event = awaitPointerEvent()
                         val fingers = event.changes.count { it.pressed }
-                        if (fingers >= 2 || current.isZoomed) {
-                            val centroid = event.calculateCentroid(useCurrent = true)
+                        // The finger-up event has no pressed pointer, so its centroid is unspecified
+                        // (NaN): skip it instead of feeding NaN into the transform.
+                        val centroid = event.calculateCentroid(useCurrent = true)
+                        if (fingers >= 1 && centroid.isSpecified && (fingers >= 2 || current.isZoomed)) {
                             val pan = event.calculatePan()
                             val next = current.transform(
                                 zoomChange = if (fingers >= 2) event.calculateZoom() else 1f,
@@ -153,6 +175,7 @@ private fun ZoomableStream(zoom: CameraZoom, onZoom: (CameraZoom) -> Unit, conte
                                 centroidY = centroid.y,
                                 width = size.width.toFloat(),
                                 height = size.height.toFloat(),
+                                contentAspect = currentAspect,
                             )
                             if (next != current) update(next)
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
@@ -162,20 +185,21 @@ private fun ZoomableStream(zoom: CameraZoom, onZoom: (CameraZoom) -> Unit, conte
             }
             .pointerInput(Unit) {
                 detectTapGestures(onDoubleTap = { p ->
-                    update(current.toggle(p.x, p.y, size.width.toFloat(), size.height.toFloat()))
+                    update(current.toggle(p.x, p.y, size.width.toFloat(), size.height.toFloat(), currentAspect))
                 })
             },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                scaleX = zoom.scale
-                scaleY = zoom.scale
-                translationX = zoom.offsetX
-                translationY = zoom.offsetY
+                val z = zoom.sanitized()
+                scaleX = z.scale
+                scaleY = z.scale
+                translationX = z.offsetX
+                translationY = z.offsetY
             },
             contentAlignment = Alignment.Center,
-        ) { content() }
+        ) { content { a -> if (a.isFinite() && a > 0f) aspect = a } }
     }
 }
 
@@ -195,23 +219,32 @@ private fun CameraMessage(text: String, loading: Boolean = false) {
 }
 
 @Composable
-private fun JpegCamera(connection: PrinterConnection) {
+private fun JpegCamera(connection: PrinterConnection, onAspect: (Float) -> Unit) {
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var lastFrameAt by remember { mutableLongStateOf(0L) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val unavailable = stringResource(R.string.camera_unavailable)
+    val aspect by rememberUpdatedState(onAspect)
+    fun show(bitmap: Bitmap) {
+        frame = bitmap.asImageBitmap()
+        if (bitmap.height > 0) aspect(bitmap.width.toFloat() / bitmap.height)
+        lastFrameAt = System.currentTimeMillis()
+        error = null
+    }
     LaunchedEffect(connection) {
         connection.simulator?.let { sim ->
             while (true) {
-                frame = sim.cameraFrame().asImageBitmap()
+                // The debug simulator can fake a camera outage by throwing here.
+                runCatching { sim.cameraFrame() }
+                    .onSuccess { show(it) }
+                    .onFailure { error = it.message ?: unavailable }
                 delay(250)
             }
         }
         while (true) {
             try {
-                JpegCameraStream.run(connection.config.host, connection.config.accessCode, connection.newTls()) {
-                    frame = it.asImageBitmap()
-                    error = null
-                }
+                JpegCameraStream.run(connection.config.host, connection.config.accessCode, connection.newTls()) { show(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -220,23 +253,62 @@ private fun JpegCamera(connection: PrinterConnection) {
             delay(3000)
         }
     }
+    // Ticks once a second so the "no new frames" marker appears even when nothing else changes.
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
     val f = frame
     if (f != null) {
-        Image(f, stringResource(R.string.camera_printer), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        val staleSeconds = cameraStaleSeconds(lastFrameAt, now)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Image(
+                f, stringResource(R.string.camera_printer),
+                Modifier.fillMaxSize().alpha(if (staleSeconds != null) 0.45f else 1f),
+                contentScale = ContentScale.Fit,
+            )
+            if (staleSeconds != null) StaleMarker(staleSeconds)
+        }
     } else {
         CameraMessage(error ?: stringResource(R.string.camera_connecting), loading = error == null)
     }
 }
 
+/** Seconds since the last frame once the stream has stalled for [STALE_AFTER_MS], else null. */
+internal fun cameraStaleSeconds(lastFrameAt: Long, now: Long): Long? =
+    if (lastFrameAt > 0 && now - lastFrameAt >= STALE_AFTER_MS) (now - lastFrameAt) / 1000 else null
+
+private const val STALE_AFTER_MS = 3_000L
+
+/** Shown over a frozen last frame, so a stalled stream doesn't pass for a live picture. */
+@Composable
+private fun StaleMarker(seconds: Long) {
+    Row(
+        Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            pluralStringResource(R.plurals.camera_stale, seconds.toInt(), seconds.toInt()),
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
+
 @OptIn(UnstableApi::class)
 @Composable
-private fun RtspCamera(connection: PrinterConnection) {
+private fun RtspCamera(connection: PrinterConnection, onAspect: (Float) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
-    var attempt by remember { mutableStateOf(0) }
+    var attempt by remember { mutableIntStateOf(0) }
+    val aspect by rememberUpdatedState(onAspect)
 
     val player = remember(connection, attempt) {
         ExoPlayer.Builder(context)
@@ -254,6 +326,12 @@ private fun RtspCamera(connection: PrinterConnection) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 ready = state == Player.STATE_READY
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    aspect(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height)
+                }
             }
 
             override fun onPlayerError(e: PlaybackException) {
