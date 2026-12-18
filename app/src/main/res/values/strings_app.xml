@@ -62,6 +62,11 @@
     <!-- Allowed temperature range: min, max. -->
     <string name="settings_temp_range">%1$d–%2$d °C</string>
     <string name="settings_unit_celsius">°C</string>
+    <string name="settings_print_history">Print history</string>
+    <plurals name="settings_print_history_count">
+        <item quantity="one">%1$d job recorded on this phone. Open the list from the Files tab.</item>
+        <item quantity="other">%1$d jobs recorded on this phone. Open the list from the Files tab.</item>
+    </plurals>
 
     <!-- Add / edit printer -->
     <string name="setup_title_edit">Edit printer</string>

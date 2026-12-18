@@ -93,6 +93,7 @@
     <!-- Print tab -->
     <string name="print_job">Print job</string>
     <string name="print_no_active">No active print</string>
+    <string name="print_job_preview">Plate preview of the job</string>
     <string name="print_layer">Layer</string>
     <string name="print_remaining">Remaining</string>
     <string name="print_done_at">Done at</string>

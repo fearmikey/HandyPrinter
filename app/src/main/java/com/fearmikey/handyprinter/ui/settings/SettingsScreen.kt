@@ -42,6 +42,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.History
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -250,6 +252,8 @@ fun SettingsScreen(
                 modifier = Modifier.onGloballyPositioned { presetsTop = it.positionInParent().y.toInt() },
             )
 
+            PrintHistorySection()
+
             SectionCard(stringResource(R.string.settings_about), icon = Icons.Default.Info) {
                 Text(stringResource(R.string.settings_about_version, version), style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -264,6 +268,30 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+}
+
+/** Print history: how many jobs are kept, and Clear history (the list itself opens from the Files tab). */
+@Composable
+private fun PrintHistorySection() {
+    val history = LocalContext.current.appContainer.history
+    val entries by history.entries.collectAsState()
+    var confirm by remember { mutableStateOf(false) }
+    SectionCard(stringResource(R.string.settings_print_history), icon = Icons.Default.History) {
+        Text(
+            pluralStringResource(R.plurals.settings_print_history_count, entries.size, entries.size),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = { confirm = true }, enabled = entries.isNotEmpty()) { Text(stringResource(R.string.history_clear)) }
+    }
+    if (confirm) {
+        ConfirmDialog(
+            stringResource(R.string.history_clear_title),
+            stringResource(R.string.history_clear_text),
+            stringResource(R.string.history_clear),
+            onConfirm = history::clear, onDismiss = { confirm = false }, icon = Icons.Default.History, destructive = true,
+        )
     }
 }
 

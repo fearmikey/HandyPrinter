@@ -40,6 +40,24 @@
     <string name="files_overwrite_confirm">Replace</string>
     <string name="files_msg_print_started">Print started: %1$s</string>
 
+    <!-- Print history (opened from the Files tab) -->
+    <string name="history_title">Print history</string>
+    <string name="history_empty_title">No prints yet</string>
+    <string name="history_empty_message">Jobs your printers run while Handy Printer is connected to them show up here, with how they ended.</string>
+    <string name="history_print_again">Print again</string>
+    <string name="history_delete">Delete %1$s from the history</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_clear_title">Clear the print history?</string>
+    <string name="history_clear_text">All recorded jobs are removed from this phone. Files on the printer are not touched.</string>
+    <!-- Result of a job whose end the app didn't see (it was closed or offline then). -->
+    <string name="history_result_unknown">Ended</string>
+    <!-- Duration when the job was already running when the app first saw it. -->
+    <string name="history_duration_at_least">at least %1$s</string>
+    <string name="history_msg_file_unknown">The file of %1$s isn\'t known, so it can\'t be printed again from here</string>
+    <string name="history_msg_printer_gone">%1$s is no longer in your printers</string>
+    <string name="history_msg_file_gone">%1$s is no longer on the printer</string>
+    <string name="history_msg_storage_error">Couldn\'t check the printer\'s storage: %1$s</string>
+
     <!-- Files tab: errors -->
     <string name="files_error_no_printer">No printer selected</string>
     <string name="files_error_cant_write">Can\'t write to the selected file</string>

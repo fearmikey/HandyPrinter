@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 - While the printer is unreachable, the printer pages say how long ago the last update arrived ("Last update 40 s ago").
 - The camera shows "No new picture for N seconds" over a frozen frame when the stream stalls.
 - Undo after deleting a preheat preset.
+- The Print tab shows a preview of the plate being printed next to the job name, read from the job's .3mf on the printer's storage (cached, fetched once per job).
+- Print history: every job your printers run while the app is connected is recorded on the phone (name, result, start, duration, weight). Open it from the History button on the Files tab; "Print again" opens the print sheet for the same file and plate if it's still on the printer. Delete single entries or clear the history (also in Settings).
 
 ### Changed
 

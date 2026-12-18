@@ -1,6 +1,8 @@
 package com.fearmikey.handyprinter.ui.printer
 
 import androidx.compose.animation.core.animateFloatAsState
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -70,7 +72,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,9 +99,10 @@ fun PrintTab(vm: PrinterViewModel, cfg: PrinterConfig, onEditPresets: () -> Unit
     val connected by vm.connected.collectAsState()
     val stopRequestedFor by vm.stopRequestedFor.collectAsState()
     val stopped = printEndedByUser(s, stopRequestedFor)
+    val thumbnail by vm.jobThumbnail.collectAsState()
     if (!connected) OfflineNotice(vm)
     if ((s.printErrorFormatted != null && !stopped) || s.hms.isNotEmpty()) AlertsCard(s, showPrintError = !stopped)
-    JobCard(vm, s, connected, stopped)
+    JobCard(vm, s, connected, stopped, thumbnail)
     TemperatureCard(vm, s, cfg, connected, onEditPresets)
     FansCard(vm, s, cfg, connected)
     SpeedLightCard(vm, s, connected)
@@ -174,7 +179,7 @@ fun OfflineNotice(vm: PrinterViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean, stopped: Boolean) {
+private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean, stopped: Boolean, thumbnail: Bitmap?) {
     var confirm by remember { mutableStateOf<String?>(null) }
     val haptics = LocalHapticFeedback.current
     val showProgress = s.gcodeState.isActive || s.gcodeState == GcodeState.FINISH
@@ -206,6 +211,17 @@ private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean, s
                         Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            }
+            // The running plate's preview from the job's .3mf (P1 printers send no picture over MQTT).
+            thumbnail?.let {
+                Spacer(Modifier.width(12.dp))
+                Image(
+                    it.asImageBitmap(),
+                    stringResource(R.string.print_job_preview),
+                    Modifier.size(72.dp).clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentScale = ContentScale.Fit,
+                )
             }
         }
         if (showProgress) {

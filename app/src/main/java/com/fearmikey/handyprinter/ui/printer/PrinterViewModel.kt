@@ -1,6 +1,7 @@
 package com.fearmikey.handyprinter.ui.printer
 
 import android.app.Application
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +10,7 @@ import com.fearmikey.handyprinter.appContainer
 import com.fearmikey.handyprinter.data.AppSettings
 import com.fearmikey.handyprinter.data.PrinterConfig
 import com.fearmikey.handyprinter.data.TempPreset
+import com.fearmikey.handyprinter.data.history.JobInfoRepository
 import com.fearmikey.handyprinter.printer.ConnectionStatus
 import com.fearmikey.handyprinter.printer.PrinterCommands
 import com.fearmikey.handyprinter.printer.PrinterConnection
@@ -85,6 +87,24 @@ class PrinterViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
+
+    /**
+     * Plate thumbnail of the job on the job card, read from its .3mf on the printer's storage
+     * (looked up once per job, cached); null while unknown, for .gcode jobs and when idle.
+     */
+    val jobThumbnail: StateFlow<Bitmap?> = combine(selected, state, container.jobInfo.current) { cfg, s, map ->
+        if (cfg == null || !JobInfoRepository.hasJob(s)) null
+        else map[cfg.id]?.takeIf { it.jobKey == s.jobKey }?.thumbnail
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        viewModelScope.launch {
+            combine(selected, state, connected) { cfg, s, live -> Triple(cfg, s, live) }.collect { (cfg, s, live) ->
+                // A no-op after the first call for a job: reports every second don't refetch.
+                if (cfg != null && live) container.jobInfo.request(cfg.id, s, withThumbnail = true)
+            }
+        }
+    }
 
     private fun hold(id: String?): PrinterConnection? {
         if (id == heldId) return id?.let { container.connections.get(it) }
