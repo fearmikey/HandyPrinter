@@ -32,6 +32,21 @@ All notable changes to this project will be documented in this file.
 - The launch screen follows the app's own light / dark setting.
 - Jog and extrude buttons confirm what was sent.
 
+### Fixed
+
+- A malformed or oversized message from the printer (or any host answering during setup) could crash the app; it now drops the connection with an error.
+- After a reconnect the app no longer re-posts "print paused" / "print failed" alerts, and the status no longer flashes "Idle · 0°" mid-print.
+- The background monitor notification now says "connection lost, reconnecting" instead of showing frozen progress, alerts once when the printer needs attention (access code, certificate or serial changed), notices added or removed printers, and stops after 10 minutes without a reachable printing printer. It also updates at most every 5 seconds unless the percentage changes.
+- A wrong serial number now shows an error instead of "Connected" with an idle printer.
+- A connection that stops delivering status while printing is detected (refresh request, then reconnect) instead of staying "Connected".
+- Stopping a print from the app (or the printer's cancel) is reported as "print stopped", not "print failed"; pausing from the app no longer notifies you about your own pause.
+- Clearer messages for wrong access code (also mentions LAN Only / Developer mode), refused connections, closed connections and certificate changes, instead of raw system text.
+- Storage transfers now resume the control connection's TLS session on the data connection, which printers that require session reuse need.
+- File names with line breaks can't inject storage commands any more.
+- Discovery uses the address the announcement came from instead of trusting its Location text.
+- Absurd temperatures and progress values from the printer are no longer displayed as-is.
+- Reconnect backoff is only reset after the printer actually sent status, so a printer that drops every session isn't hammered.
+
 ## [1.0.1] - 2026-12-02
 
 ### Added
