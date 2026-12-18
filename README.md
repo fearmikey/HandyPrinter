@@ -13,9 +13,9 @@ A free and open-source Android companion app for Bambu Lab 3D printers that work
 - **Controls**: pause, resume and stop (with confirmation), speed levels (silent/standard/sport/ludicrous), temperature targets with preheat presets (editable in Settings) and cool down, part/aux/chamber fans, chamber light, X/Y/Z jog and homing, extrude/retract, timelapse and recording toggles, calibration, and a raw G-code console.
 - **Camera**: live view for X1/H2 (RTSP over TLS) and P1/A1 (JPEG stream) printers, full-screen mode, pinch and double-tap zoom, per-printer override; hide it to save bandwidth and screen space.
 - **AMS**: units with humidity and temperature, tray material, color and remaining filament, active tray; load, unload and edit filament (material + color).
-- **Files**: browse the printer's storage, upload `.3mf`/`.gcode` from your phone (optionally print right away), download (e.g. timelapses), delete. Start a print with plate selection, preview image, time/weight estimate, filament-to-AMS mapping (auto-suggested by material and color), and bed leveling / flow / vibration calibration / timelapse options. Unsliced projects are flagged.
-- **Share to printer**: open or share `.3mf`/`.gcode` files (one or several) from a browser or file manager to Handy Printer, pick the printer and folder, and upload, optionally starting the print.
-- **Notifications**: an optional background monitor keeps the local connection open while a print runs and notifies you when it finishes, fails, pauses or raises an alert.
+- **Files**: browse the printer's storage, upload `.3mf`/`.gcode` from your phone (optionally print right away), download (e.g. timelapses), delete. Start a print with plate selection, preview image, time/weight estimate, filament-to-AMS mapping (auto-suggested by material and color), and bed leveling / flow / vibration calibration / timelapse options. Unsliced projects are flagged and can't be started. "Find models" lists popular model sites and opens them in your browser; the app itself never fetches them.
+- **Share to printer**: open or share `.3mf`/`.gcode` files (up to 20 at once) from a browser or file manager to Handy Printer, pick the printer and folder, and upload, optionally starting the print.
+- **Notifications**: when the app is open while a print runs, an optional background monitor starts; it keeps the local connection open after you leave the app and notifies you when the print finishes, fails, pauses or raises an alert. It stops a minute after all printers are idle.
 - **Multiple printers**, Material 3 design with system/light/dark theme, optional wallpaper colors (Android 12+) and pure black dark mode; tablet and landscape layouts with a navigation rail and side-by-side camera.
 
 ## Printer setup
@@ -24,7 +24,7 @@ A free and open-source Android companion app for Bambu Lab 3D printers that work
 2. On firmware with authorization control, also turn on **Developer mode** so third-party clients may send commands.
 3. In the app: Printer tab → Add printer → pick it from the list or enter IP and access code → Test connection & save.
 
-On Android 17 and later the app asks for the **Nearby devices / local network** permission, which Android requires for any LAN access.
+On Android 17 and later the app asks for the **Nearby devices / local network** permission, which Android requires for any LAN access. If you deny it, the app can't reach your printers at all; grant it later in Android's app settings.
 
 ## Permissions
 
@@ -54,6 +54,30 @@ Requires JDK 17+ and the Android SDK (compileSdk 37.1).
 
 Release APKs are built with `scripts/build-release.sh <tag>` from a fresh clone of the tag and signed with v2+v3 signatures only, so F-Droid's own build of the same tag is byte-identical and can carry the developer's signature. The build contains no timestamps, absolute paths or machine-dependent inputs, and the ART baseline profile is disabled for that reason.
 
+## Testing
+
+### Unit tests
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+JVM unit tests live in `app/src/test/java/com/fearmikey/handyprinter/`:
+
+- `ProtocolTest`: FTP `LIST` parsing, the camera auth packet, fan percentages, HMS code formatting, incremental report merging, and the shared-file name/type check.
+- `UiLogicTest`: preheat preset JSON round trip and clamping, IP/host validation, connection error mapping.
+- `CameraZoomTest`: the camera zoom math (pinch limits, pan clamping, double tap in/out).
+
+Reports: `app/build/reports/tests/testDebugUnitTest/index.html`. Lint: `./gradlew lintDebug` (`app/build/reports/lint-results-debug.html`). There are no instrumented (`androidTest`) tests yet.
+
+### Simulated printer (debug builds only)
+
+Debug builds contain an in-process fake P1S so you can try every screen without a printer. In Settings, tap **Add simulated P1S (debug)**, or add a printer by hand with the host `simulator.invalid` and any non-empty access code (`.invalid` is a reserved domain that never resolves, so no network traffic happens). The simulator sends P1-style status reports through the real parser, accepts the real command JSON, runs short simulated print jobs, has an AMS and an in-memory storage with sample `.3mf` projects, a `.gcode` file and a timelapse, and draws camera frames. Settings also shows test events per simulated printer (filament runout, HMS alert, fail, finish now, clear errors, 10x speed). Its state is kept in memory and resets when the app process restarts.
+
+The simulator code is in `app/src/debug/java/com/fearmikey/handyprinter/printer/`. Release builds use a no-op stub from `app/src/release/`, so none of it ships.
+
+The simulator bypasses the network clients in `net/` (MQTT, FTPS, camera), so it doesn't test them; that still needs a real printer.
+
 ## License
 
 Copyright (C) 2026 the Handy Printer contributors.
@@ -64,7 +88,8 @@ This program is free software: you can redistribute it and/or modify it under th
 
 | Dependency | License |
 |---|---|
-| AndroidX (Core, Activity, Lifecycle, Compose, Material 3) | Apache-2.0 |
+| AndroidX (Core, Core SplashScreen, Activity, Lifecycle, Compose, Material 3, Material Icons Extended) | Apache-2.0 |
 | AndroidX Media3 ExoPlayer + RTSP | Apache-2.0 |
 | Kotlin coroutines | Apache-2.0 |
+| JUnit 4 (unit tests only) | EPL-1.0 |
 | org.json (unit tests only) | Public domain |
