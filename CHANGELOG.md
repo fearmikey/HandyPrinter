@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 - While the printer is unreachable, the printer pages say how long ago the last update arrived ("Last update 40 s ago").
 - The camera shows "No new picture for N seconds" over a frozen frame when the stream stalls.
 - Undo after deleting a preheat preset.
+- Pause / Resume, Light on / off and Stop buttons on the print notification. Stop asks first ("Stop this print? It can't be resumed." with Confirm stop / Keep printing; no answer within 10 seconds keeps printing), and the buttons are hidden while the printer is unreachable.
+- "Part ready" notification: after a print finishes, the app keeps watching until the bed has cooled to a temperature you choose (35 °C by default, 25-60 °C in Settings > Notifications), then alerts once. Gives up after 45 minutes or when a new print starts; no alert when the bed was already that cool.
 - Printer alerts explain the most common HMS and print error codes in plain words (filament runout, AMS feed problems, clogs, spaghetti / first-layer detection, heater and fan faults, cancelled jobs...), naming the AMS slot when the code points at one. Unknown codes still show just the code.
 - While a print is paused, the Control tab allows extrude / retract and setting the nozzle and bed temperatures (for a filament swap); moving and homing stay locked, and a hint says why.
 - Camera snapshot button (inline and full screen, Android 10 and newer): saves the current full camera frame to Pictures/HandyPrinter, with an Open action.

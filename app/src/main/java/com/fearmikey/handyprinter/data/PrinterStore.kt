@@ -50,6 +50,10 @@ data class AppSettings(
     val backgroundMonitor: Boolean = true,
     val notifyOnFinish: Boolean = true,
     val notifyOnError: Boolean = true,
+    /** After a finished print, alert once when the bed has cooled to [partReadyTempC]. */
+    val notifyPartReady: Boolean = true,
+    /** "Part ready" bed temperature in °C, within [PART_READY_RANGE]. */
+    val partReadyTempC: Int = PART_READY_DEFAULT_C,
     /** Ask before stop / pause, like the official app. */
     val confirmPrintActions: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -61,7 +65,12 @@ data class AppSettings(
     val tempPresets: List<TempPreset> = TempPreset.DEFAULTS,
     /** Camera hidden on the printer screen (also stops the stream). */
     val cameraHidden: Boolean = false,
-)
+) {
+    companion object {
+        const val PART_READY_DEFAULT_C = 35
+        val PART_READY_RANGE = 25..60
+    }
+}
 
 /**
  * Printers and app settings in app-private shared preferences (excluded from backups because they
@@ -113,6 +122,8 @@ class PrinterStore(context: Context) {
             putBoolean("set_bg_monitor", s.backgroundMonitor)
             putBoolean("set_notify_finish", s.notifyOnFinish)
             putBoolean("set_notify_error", s.notifyOnError)
+            putBoolean("set_notify_part_ready", s.notifyPartReady)
+            putInt("set_part_ready_temp", s.partReadyTempC)
             putBoolean("set_confirm", s.confirmPrintActions)
             putString("set_theme_mode", s.themeMode.name)
             putBoolean("set_dynamic_color", s.dynamicColor)
@@ -126,6 +137,9 @@ class PrinterStore(context: Context) {
         backgroundMonitor = prefs.getBoolean("set_bg_monitor", true),
         notifyOnFinish = prefs.getBoolean("set_notify_finish", true),
         notifyOnError = prefs.getBoolean("set_notify_error", true),
+        notifyPartReady = prefs.getBoolean("set_notify_part_ready", true),
+        partReadyTempC = prefs.getInt("set_part_ready_temp", AppSettings.PART_READY_DEFAULT_C)
+            .coerceIn(AppSettings.PART_READY_RANGE),
         confirmPrintActions = prefs.getBoolean("set_confirm", true),
         themeMode = prefs.getString("set_theme_mode", null)
             ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.SYSTEM,
