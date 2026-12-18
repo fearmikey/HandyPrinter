@@ -181,6 +181,9 @@ fun ConfirmDialog(
     )
 }
 
+/** The typed value if it is a number inside [range], else null (out of range is shown, never clamped silently). */
+fun parseInRange(text: String, range: IntRange): Int? = text.trim().toIntOrNull()?.takeIf { it in range }
+
 /** Number entry with a slider, used for temperatures and fan speeds. */
 @Composable
 fun ValueDialog(
@@ -196,6 +199,7 @@ fun ValueDialog(
 ) {
     var value by remember { mutableFloatStateOf(initial.coerceIn(range).toFloat()) }
     var text by remember { mutableStateOf(initial.coerceIn(range).toString()) }
+    val typed = parseInRange(text, range)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -217,9 +221,11 @@ fun ValueDialog(
                     value = text,
                     onValueChange = { s ->
                         text = s.filter { it.isDigit() }.take(3)
-                        text.toIntOrNull()?.let { value = it.coerceIn(range).toFloat() }
+                        parseInRange(text, range)?.let { value = it.toFloat() }
                     },
                     suffix = { Text(unit) },
+                    isError = typed == null,
+                    supportingText = { Text(stringResource(R.string.common_allowed_range, range.first, range.last, unit)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -244,8 +250,9 @@ fun ValueDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onConfirm((text.toIntOrNull() ?: value.roundToInt()).coerceIn(range))
+            // Disabled while the field is empty or out of range: typing 999 must not quietly send the maximum.
+            TextButton(enabled = typed != null, onClick = {
+                typed?.let(onConfirm)
                 onDismiss()
             }) { Text(stringResource(R.string.action_set)) }
         },

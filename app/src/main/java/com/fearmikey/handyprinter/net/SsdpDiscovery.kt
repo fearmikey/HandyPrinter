@@ -37,6 +37,7 @@ object SsdpDiscovery {
     private const val GROUP = "239.255.255.250"
     private val PORTS = intArrayOf(2021, 1990)
     private const val SEARCH_TARGET = "urn:bambulab-com:device:3dprinter:1"
+    private val IPV4 = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""")
 
     fun discover(context: Context): Flow<DiscoveredPrinter> = callbackFlow {
         val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
@@ -118,7 +119,11 @@ object SsdpDiscovery {
         val st = headers["nt"] ?: headers["st"] ?: ""
         if (!st.contains("3dprinter", ignoreCase = true) && headers["devmodel.bambu.com"] == null) return null
         val serial = headers["usn"]?.takeIf { it.isNotBlank() } ?: return null
-        val host = headers["location"]?.takeIf { it.isNotBlank() } ?: sourceIp
+        // The packet's source address is what actually answered; Location is just text any LAN
+        // host can fill in. Use Location only when the source is unknown and it is a bare IPv4.
+        val location = headers["location"].orEmpty()
+        val host = sourceIp.ifBlank { location.takeIf { IPV4.matches(it) }.orEmpty() }
+        if (host.isBlank()) return null
         return DiscoveredPrinter(
             serial = serial,
             host = host,

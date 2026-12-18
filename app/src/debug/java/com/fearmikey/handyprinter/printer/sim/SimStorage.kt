@@ -94,6 +94,10 @@ internal class SimStorage : PrinterStorage {
 
     override fun close() = Unit
 
+    // Transfers here are short loops that call onProgress per chunk; the cancellable wrappers
+    // (uploadCancellable / downloadCancellable) stop them from that callback.
+    override fun abort() = Unit
+
     private fun norm(p: String) = ("/" + p.trim('/')).let { if (it.length > 1) it.trimEnd('/') else it }
     private fun parent(p: String) = p.substringBeforeLast('/').ifEmpty { "/" }
 

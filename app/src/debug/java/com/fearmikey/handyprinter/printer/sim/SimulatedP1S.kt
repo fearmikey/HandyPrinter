@@ -12,6 +12,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,7 +27,7 @@ import kotlin.math.sin
  *
  * Prints run compressed: about 3 minutes of real time at Standard speed, while the reported
  * times match a normal print. Test events ([events]) are triggered from Settings, or while idle
- * from the G-code console as `;sim <id>` (hms, runout, fail, finish, clear, fast).
+ * from the G-code console as `;sim <id>` (hms, runout, fail, finish, clear, fast, cf, camera).
  * The error and HMS codes are made up for testing. They are not real printer codes.
  */
 internal class SimulatedP1S : SimulatedPrinter {
@@ -58,6 +59,7 @@ internal class SimulatedP1S : SimulatedPrinter {
     private var timelapse = false
     private var recording = true
     private var trayNow = 255
+    @Volatile private var cameraDown = false
     private val trays = mutableListOf(
         SimTray("PLA", "FF6A13FF", "PLA Basic", 82, 190, 230, "GFA00"),
         SimTray("PLA", "000000FF", "PLA Matte", 45, 190, 230, "GFA01"),
@@ -120,6 +122,8 @@ internal class SimulatedP1S : SimulatedPrinter {
         "finish" to "Finish now",
         "clear" to "Clear errors",
         "fast" to "Toggle 10× speed",
+        "cf" to "Slot 4: PLA-CF",
+        "camera" to "Toggle camera outage",
     )
 
     override fun trigger(eventId: String) = request(PrinterCommands.gcode(";sim $eventId"))
@@ -263,6 +267,11 @@ internal class SimulatedP1S : SimulatedPrinter {
             "finish" -> if (gcodeState == "RUNNING") jobSeconds = jobTotalSeconds - 1
             "clear" -> { hms.clear(); printError = 0 }
             "fast" -> fast = !fast
+            // A type outside the app's preset list, as real printers report (PLA-CF, PETG-HF, Support...).
+            "cf" -> trays[3].apply {
+                type = "PLA-CF"; color = "2B2B2DFF"; sub = "PLA-CF"; remain = 60; min = 210; max = 240; idx = "GFA50"
+            }
+            "camera" -> cameraDown = !cameraDown
         }
     }
 
@@ -470,6 +479,7 @@ internal class SimulatedP1S : SimulatedPrinter {
     // ---------------------------------------------------------------- camera
 
     override fun cameraFrame(): Bitmap {
+        if (cameraDown) throw IOException("Simulated camera outage")
         val (state, progress, colorHex, lightOn) = synchronized(lock) {
             listOf(gcodeState, (if (totalLayers > 0) layer.toFloat() / totalLayers else 0f), trayAt(trayNow)?.color ?: "FF6A13FF", light)
         }

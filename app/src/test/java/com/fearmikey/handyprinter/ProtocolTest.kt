@@ -68,8 +68,8 @@ class ProtocolTest {
     fun hmsFormatting() {
         val h = HmsAlert(attr = 0x0300_0100L, code = 0x0001_0007L)
         assertEquals("0300_0100_0001_0007", h.formatted)
-        assertEquals("Fatal", h.severity)
-        assertEquals("Motion controller", h.module)
+        assertEquals(R.string.hms_severity_fatal, h.severityRes)
+        assertEquals(R.string.hms_module_motion, h.moduleRes)
     }
 
     @Test

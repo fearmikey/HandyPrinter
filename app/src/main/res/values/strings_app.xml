@@ -15,6 +15,7 @@
     <!-- Shared widgets -->
     <!-- Preset chip in the value dialog: label, value, unit (e.g. "PLA · 220°C"). -->
     <string name="common_preset_value">%1$s · %2$d%3$s</string>
+    <string name="common_allowed_range">Allowed: %1$d–%2$d %3$s</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -35,6 +36,8 @@
     <string name="settings_background_monitor_desc">Keeps a local connection while a print runs (shown as an ongoing notification).</string>
     <string name="settings_notify_finish">Print finished</string>
     <string name="settings_notify_error">Failures, pauses and printer alerts</string>
+    <string name="settings_notify_needs_monitor">Needs background monitoring</string>
+    <string name="settings_notifications_off">Notifications are turned off for Handy Printer, so no print alerts will appear.</string>
     <string name="settings_controls">Controls</string>
     <string name="settings_confirm_print_actions">Confirm pause and stop</string>
     <string name="settings_about">About</string>
@@ -49,6 +52,7 @@
     <!-- Preset row: nozzle and bed temperature. -->
     <string name="settings_preset_summary">Nozzle %1$d °C · Bed %2$d °C</string>
     <string name="settings_preset_delete">Delete %1$s</string>
+    <string name="settings_preset_deleted">Deleted %1$s</string>
     <string name="settings_presets_reset_title">Reset presets?</string>
     <string name="settings_presets_reset_text">Your presets are replaced with the defaults (PLA, PETG, ABS, TPU).</string>
     <string name="settings_preset_name">Name</string>
@@ -102,7 +106,9 @@
     <string name="setup_error_discovery">Discovery failed: %1$s</string>
     <string name="setup_error_no_host">Enter the printer\'s IP address</string>
     <string name="setup_error_no_code">Enter the access code shown on the printer</string>
-    <string name="setup_warning_cert_changed">Warning: this printer\'s certificate differs from the pinned one. Saved anyway; confirm the new certificate on the printer screen.</string>
+    <string name="setup_cert_changed_title">Different certificate</string>
+    <string name="setup_warning_cert_changed">This printer answered with a different certificate than the one saved. That is expected after a reset or a mainboard swap; otherwise another device may be answering at this address. If you save, the old certificate stays pinned and the Printer tab asks whether to trust the new one.</string>
+    <string name="setup_cert_changed_save">Save anyway</string>
 
     <!-- Notifications (channel names are in strings.xml) -->
     <string name="notif_monitoring_title">Monitoring printers</string>
@@ -114,6 +120,14 @@
     <string name="notif_finished_text">%1$s completed.</string>
     <string name="notif_failed_title">%1$s: print failed</string>
     <string name="notif_error_code">Error %1$s</string>
+    <string name="notif_stopped_title">%1$s: print stopped</string>
+    <!-- %1$s: job name -->
+    <string name="notif_stopped_text">%1$s was cancelled.</string>
+    <string name="notif_needs_attention_title">%1$s: monitoring stopped</string>
+    <string name="notif_needs_attention_text">The printer no longer accepts the connection (access code, certificate or serial changed). Open the app to fix it.</string>
+    <!-- Ongoing notification when a printing printer is unreachable: printer name, last known percent. -->
+    <string name="notif_connection_lost_title">%1$s: connection lost at %2$d%%</string>
+    <string name="notif_connection_lost_text">Reconnecting… Progress shown is the last known.</string>
     <string name="notif_paused_title">%1$s: print paused</string>
     <string name="notif_paused_text">%1$s was paused.</string>
     <string name="notif_alert_title">%1$s: printer alert</string>
