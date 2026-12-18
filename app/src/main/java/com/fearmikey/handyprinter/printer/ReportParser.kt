@@ -12,12 +12,15 @@ import kotlin.math.roundToInt
  * and parsing that.
  */
 class ReportParser {
-    private val merged = JSONObject()
+    private var merged = JSONObject()
     private var firmware = ""
     private var reportedModel = ""
+    /** Set after a reconnect: fields seen since then, swapped in once a full report arrives. */
+    private var resync: JSONObject? = null
 
     /** Returns the new state, or null when the message carried nothing status-related. */
     fun onMessage(payload: String): PrinterState? {
+        if (payload.isBlank()) return null
         val root = runCatching { JSONObject(payload) }.getOrNull() ?: return null
         var changed = false
         root.optJSONObject("print")?.let {
@@ -25,6 +28,14 @@ class ReportParser {
             val cmd = it.optString("command")
             if (cmd.isEmpty() || cmd == "push_status") {
                 deepMerge(merged, it)
+                resync?.let { fresh ->
+                    deepMerge(fresh, it)
+                    if (isFullReport(it)) {
+                        // Drop fields the printer no longer reports (cleared errors, old job data).
+                        merged = fresh
+                        resync = null
+                    }
+                }
                 changed = true
             }
         }
@@ -45,41 +56,59 @@ class ReportParser {
         return if (changed) parse(merged) else null
     }
 
+    /** Forgets everything (another printer behind this connection). */
     fun reset() {
-        merged.keys().asSequence().toList().forEach { merged.remove(it) }
+        merged = JSONObject()
+        resync = null
     }
+
+    /**
+     * Called after a reconnect. The last known state stays as it is (no "Idle 0°" flash, no fake
+     * state transitions from partial pushes); fields are replaced wholesale once the next full
+     * report (the `pushall` answer) arrives.
+     */
+    fun beginResync() {
+        resync = JSONObject()
+    }
+
+    private fun isFullReport(p: JSONObject): Boolean =
+        p.optInt("msg", -1) == 0 ||
+            (p.has("gcode_state") && p.has("nozzle_temper") && p.has("bed_temper") && p.length() >= FULL_REPORT_MIN_KEYS)
 
     private fun parse(p: JSONObject): PrinterState {
         val device = p.optJSONObject("device")
         val nozzles = parseExtruders(device)
-        val nozzleTemp = p.optDoubleOrNull("nozzle_temper")?.toFloat() ?: nozzles.firstOrNull()?.temp ?: 0f
-        val nozzleTarget = p.optDoubleOrNull("nozzle_target_temper")?.toFloat() ?: nozzles.firstOrNull()?.target ?: 0f
+        val nozzleTemp = temp(p.optDoubleOrNull("nozzle_temper")) ?: nozzles.firstOrNull()?.temp ?: 0f
+        val nozzleTarget = temp(p.optDoubleOrNull("nozzle_target_temper")) ?: nozzles.firstOrNull()?.target ?: 0f
         val ipcam = p.optJSONObject("ipcam")
         val chamberLight = p.optJSONArray("lights_report")?.let { arr ->
             (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
                 .firstOrNull { it.optString("node") == "chamber_light" }
                 ?.optString("mode")?.let { it == "on" || it == "flashing" }
         }
-        val chamberRaw = p.optDoubleOrNull("chamber_temper")?.toFloat()
+        val chamberRaw = temp(p.optDoubleOrNull("chamber_temper"))
             ?: device?.optJSONObject("ctc")?.optJSONObject("info")?.optLongOrNull("temp")?.let { unpackTemp(it).first }
+        val totalLayers = (p.optIntOrNull("total_layer_num") ?: 0).coerceAtLeast(0)
+        val layer = (p.optIntOrNull("layer_num") ?: 0).coerceAtLeast(0)
+            .let { if (totalLayers > 0) it.coerceAtMost(totalLayers) else it }
 
         return PrinterState(
             gcodeState = GcodeState.parse(p.optString("gcode_state")),
             stageId = p.optIntOrNull("stg_cur") ?: -1,
-            progress = p.optIntOrNull("mc_percent") ?: 0,
-            remainingMinutes = p.optIntOrNull("mc_remaining_time") ?: 0,
-            layer = p.optIntOrNull("layer_num") ?: 0,
-            totalLayers = p.optIntOrNull("total_layer_num") ?: 0,
+            progress = (p.optIntOrNull("mc_percent") ?: 0).coerceIn(0, 100),
+            remainingMinutes = (p.optIntOrNull("mc_remaining_time") ?: 0).coerceAtLeast(0),
+            layer = layer,
+            totalLayers = totalLayers,
             taskName = p.optString("subtask_name"),
             gcodeFile = p.optString("gcode_file"),
             nozzleTemp = nozzleTemp,
             nozzleTarget = nozzleTarget,
             nozzles = nozzles,
-            bedTemp = p.optDoubleOrNull("bed_temper")?.toFloat() ?: 0f,
-            bedTarget = p.optDoubleOrNull("bed_target_temper")?.toFloat() ?: 0f,
+            bedTemp = temp(p.optDoubleOrNull("bed_temper")) ?: 0f,
+            bedTarget = temp(p.optDoubleOrNull("bed_target_temper")) ?: 0f,
             // Printers without a chamber sensor report a constant 5 °C.
             chamberTemp = chamberRaw?.takeIf { it > 5f },
-            chamberTarget = p.optDoubleOrNull("chamber_target_temper")?.toFloat(),
+            chamberTarget = temp(p.optDoubleOrNull("chamber_target_temper")),
             partFan = fanPercent(p.optString("cooling_fan_speed")),
             auxFan = fanPercent(p.optString("big_fan1_speed")),
             chamberFan = fanPercent(p.optString("big_fan2_speed")),
@@ -98,7 +127,16 @@ class ReportParser {
             firmware = firmware,
             reportedModel = reportedModel,
             hasReport = p.length() > 0,
+            jobKey = jobKey(p),
         )
+    }
+
+    private fun jobKey(p: JSONObject): String {
+        val sub = p.optString("subtask_id").takeIf { it.isNotBlank() && it != "0" }
+        if (sub != null) return "sub:$sub"
+        val start = p.optString("gcode_start_time").takeIf { it.isNotBlank() && it != "0" }
+        if (start != null) return "start:$start"
+        return "name:" + p.optString("subtask_name") + "|" + p.optString("gcode_file")
     }
 
     private fun parseExtruders(device: JSONObject?): List<Nozzle> {
@@ -158,6 +196,13 @@ class ReportParser {
     )
 
     companion object {
+        private const val FULL_REPORT_MIN_KEYS = 20
+        /** Readings outside this range are sensor glitches or garbage and shown as missing (0). */
+        private const val MIN_TEMP = -20.0
+        private const val MAX_TEMP = 600.0
+
+        internal fun temp(v: Double?): Float? = v?.takeIf { it in MIN_TEMP..MAX_TEMP }?.toFloat()
+
         /** Fan speeds are reported as "0".."15". Rounded to 10 % steps like the printer screen. */
         fun fanPercent(raw: String?): Int {
             val v = raw?.toIntOrNull() ?: return 0

@@ -47,6 +47,6 @@ class UiLogicTest {
         assertEquals(ConnectionError.NoAnswer(host, 8883), ConnectionError.from(java.net.SocketTimeoutException(), host, 8883))
         assertEquals(ConnectionError.UnknownHost(host), ConnectionError.from(java.net.UnknownHostException(host), host, 8883))
         assertEquals(ConnectionError.Other("boom"), ConnectionError.from(java.io.IOException("boom"), host, 8883))
-        assertEquals(ConnectionError.Other("EOFException"), ConnectionError.from(java.io.EOFException(), host, 8883))
+        assertEquals(ConnectionError.Closed, ConnectionError.from(java.io.EOFException(), host, 8883))
     }
 }
