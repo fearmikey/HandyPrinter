@@ -82,6 +82,10 @@
             android:name=".service.PrintMonitorService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <!-- Ongoing-notification buttons (Pause / Resume / Light / Stop); only the app's own immutable PendingIntents. -->
+        <receiver
+            android:name=".service.NotificationActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
