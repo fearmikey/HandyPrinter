@@ -9,9 +9,9 @@ A free and open-source Android companion app for Bambu Lab 3D printers that work
 - **LAN-only**: status and control over MQTT/TLS (port 8883), storage over FTPS (990), camera over RTSPS (322) or the TLS JPEG stream (6000). Nothing leaves your network.
 - **Discovery**: finds printers that announce themselves on the network (SSDP), or add one by IP address and access code. The serial number is read from the printer's certificate.
 - **Certificate pinning**: the printer's TLS certificate is pinned on the first successful login; you are asked before a changed certificate is trusted.
-- **Live status**: progress, layer, remaining time and ETA, print stage, nozzle/bed/chamber temperatures, fan speeds, speed level, print errors and HMS alert codes.
-- **Controls**: pause, resume and stop (with confirmation), speed levels (silent/standard/sport/ludicrous), temperature targets with preheat presets (editable in Settings) and cool down, part/aux/chamber fans, chamber light, X/Y/Z jog and homing, extrude/retract, timelapse and recording toggles, calibration, and a raw G-code console.
-- **Camera**: live view for X1/H2 (RTSP over TLS) and P1/A1 (JPEG stream) printers, full-screen mode, pinch and double-tap zoom, per-printer override; hide it to save bandwidth and screen space.
+- **Live status**: progress, layer, remaining time and ETA, print stage, nozzle/bed/chamber temperatures, fan speeds, speed level, print errors and HMS alert codes, with a plain-language explanation for the most common ones.
+- **Controls**: pause, resume and stop (with confirmation), speed levels (silent/standard/sport/ludicrous), temperature targets with preheat presets (editable in Settings) and cool down, part/aux/chamber fans, chamber light, X/Y/Z jog and homing, extrude/retract (also while paused, for a filament swap), timelapse and recording toggles, calibration, and a raw G-code console.
+- **Camera**: live view for X1/H2 (RTSP over TLS) and P1/A1 (JPEG stream) printers, full-screen mode, pinch and double-tap zoom, snapshots to Pictures/HandyPrinter (Android 10+), per-printer override; hide it to save bandwidth and screen space.
 - **AMS**: units with humidity and temperature, tray material, color and remaining filament, active tray; load, unload and edit filament (material + color).
 - **Files**: browse the printer's storage, upload `.3mf`/`.gcode` from your phone (optionally print right away), download (e.g. timelapses), delete. Start a print with plate selection, preview image, time/weight estimate, filament-to-AMS mapping (auto-suggested by material and color), and bed leveling / flow / vibration calibration / timelapse options. Unsliced projects are flagged and can't be started. "Find models" lists popular model sites and opens them in your browser; the app itself never fetches them.
 - **Share to printer**: open or share `.3mf`/`.gcode` files (up to 20 at once) from a browser or file manager to Handy Printer, pick the printer and folder, and upload, optionally starting the print.
@@ -68,6 +68,8 @@ JVM unit tests live in `app/src/test/java/com/fearmikey/handyprinter/`:
 - `UiLogicTest`: preheat preset JSON round trip and clamping, IP/host validation, connection error mapping.
 - `CameraZoomTest`: the camera zoom math (pinch limits, pan clamping, double tap in/out).
 - `UiRulesTest`: value dialog range check, "Done at" visibility, certificate pin check, upload name filter, camera stale timing.
+- `HmsTextTest`: HMS / print error code keys and the plain-language lookup (AMS unit/slot folding, unknown codes).
+- `PausedControlsSnapshotTest`: which Control tab buttons work while printing / paused / idle, and snapshot file names.
 - `FilamentPresetsTest`: filament types that aren't in the preset list.
 - `ConnectionRobustnessTest`: MQTT packet limits and malformed packets, rejected subscriptions, report parsing after a reconnect, the no-report watchdog, connection error mapping, discovery source address.
 - `MonitorLogicTest`: background monitor notifications (no duplicates, stop vs. failure, update throttling).

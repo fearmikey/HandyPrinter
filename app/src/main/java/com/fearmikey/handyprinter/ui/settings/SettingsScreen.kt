@@ -52,6 +52,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -60,6 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +86,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fearmikey.handyprinter.appContainer
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import com.fearmikey.handyprinter.data.AppSettings
 import com.fearmikey.handyprinter.data.TempPreset
 import com.fearmikey.handyprinter.data.ThemeMode
@@ -229,6 +232,14 @@ fun SettingsScreen(
                 SettingSwitch(stringResource(R.string.settings_notify_error), alertsHint, settings.notifyOnError && alertsPossible, enabled = alertsPossible) { v ->
                     store.updateSettings { it.copy(notifyOnError = v) }
                 }
+                PartReadySetting(
+                    on = settings.notifyPartReady && alertsPossible,
+                    tempC = settings.partReadyTempC,
+                    enabled = alertsPossible,
+                    hint = alertsHint,
+                    onToggle = { v -> store.updateSettings { it.copy(notifyPartReady = v) } },
+                    onTemp = { t -> store.updateSettings { it.copy(partReadyTempC = t) } },
+                )
             }
 
             SectionCard(stringResource(R.string.settings_controls), icon = Icons.Default.Tune) {
@@ -413,6 +424,41 @@ private fun PresetDialog(initial: TempPreset?, onSave: (TempPreset) -> Unit, onD
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+/** "Part ready" alert: on/off plus the bed temperature it waits for (slider, saved on release). */
+@Composable
+private fun PartReadySetting(
+    on: Boolean,
+    tempC: Int,
+    enabled: Boolean,
+    hint: String?,
+    onToggle: (Boolean) -> Unit,
+    onTemp: (Int) -> Unit,
+) {
+    SettingSwitch(
+        stringResource(R.string.settings_notify_part_ready),
+        hint ?: stringResource(R.string.settings_notify_part_ready_desc, tempC),
+        on,
+        enabled = enabled,
+        onChange = onToggle,
+    )
+    if (!on) return
+    var value by remember(tempC) { mutableFloatStateOf(tempC.toFloat()) }
+    val range = AppSettings.PART_READY_RANGE
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Text(
+            stringResource(R.string.settings_part_ready_temp, value.roundToInt()),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Slider(
+            value = value,
+            onValueChange = { value = it },
+            onValueChangeFinished = { onTemp(value.roundToInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = range.last - range.first - 1,
+        )
+    }
 }
 
 /** Notifications are blocked for the app: say so, with a shortcut to the app's notification settings. */

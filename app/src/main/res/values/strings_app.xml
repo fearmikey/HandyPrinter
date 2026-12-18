@@ -36,6 +36,10 @@
     <string name="settings_background_monitor_desc">Keeps a local connection while a print runs (shown as an ongoing notification).</string>
     <string name="settings_notify_finish">Print finished</string>
     <string name="settings_notify_error">Failures, pauses and printer alerts</string>
+    <string name="settings_notify_part_ready">Part ready (bed cooled)</string>
+    <!-- %1$d: bed temperature in °C -->
+    <string name="settings_notify_part_ready_desc">After a print, alerts once when the bed is down to %1$d °C. No alert if the bed was already that cool.</string>
+    <string name="settings_part_ready_temp">Alert at %1$d °C</string>
     <string name="settings_notify_needs_monitor">Needs background monitoring</string>
     <string name="settings_notifications_off">Notifications are turned off for Handy Printer, so no print alerts will appear.</string>
     <string name="settings_controls">Controls</string>
@@ -123,6 +127,12 @@
     <string name="notif_task_default">Print</string>
     <string name="notif_finished_title">%1$s: print finished</string>
     <string name="notif_finished_text">%1$s completed.</string>
+    <!-- "Bed cooled, part ready" alert: printer name; bed temperature in °C, job name. -->
+    <string name="notif_part_ready_title">%1$s: part ready</string>
+    <string name="notif_part_ready_text">The bed is down to %1$d °C. %2$s can come off the plate.</string>
+    <!-- Ongoing notification while waiting for the bed to cool: printer name; bed °C, alert °C. -->
+    <string name="notif_cooling_title">%1$s: waiting for the bed to cool</string>
+    <string name="notif_cooling_text">Bed %1$d °C · alert at %2$d °C</string>
     <string name="notif_failed_title">%1$s: print failed</string>
     <string name="notif_error_code">Error %1$s</string>
     <string name="notif_stopped_title">%1$s: print stopped</string>
@@ -142,6 +152,22 @@
     <string name="notif_ongoing_title">%1$s: %2$s %3$d%%</string>
     <!-- Remaining print time, e.g. "1h 5m left". -->
     <string name="notif_time_left">%1$s left</string>
+    <!-- Buttons on the ongoing print notification. Stop asks first: Confirm stop / Keep printing. -->
+    <string name="notif_action_pause">Pause</string>
+    <string name="notif_action_resume">Resume</string>
+    <string name="notif_action_light_on">Light on</string>
+    <string name="notif_action_light_off">Light off</string>
+    <string name="notif_action_stop">Stop</string>
+    <string name="notif_action_confirm_stop">Confirm stop</string>
+    <string name="notif_action_keep_printing">Keep printing</string>
+    <string name="notif_stop_confirm_text">Stop this print? It can\'t be resumed.</string>
+    <!-- Short result after a notification button; the next printer report shows the real state. -->
+    <string name="notif_result_pause_sent">Pause sent</string>
+    <string name="notif_result_resume_sent">Resume sent</string>
+    <string name="notif_result_light_on">Light on sent</string>
+    <string name="notif_result_light_off">Light off sent</string>
+    <string name="notif_result_stop_sent">Stop sent</string>
+    <string name="notif_result_not_sent">Not sent: printer not connected</string>
     <!-- Appended after the first active print when several printers are printing. -->
     <plurals name="notif_more_prints">
         <item quantity="one">(+%d more)</item>

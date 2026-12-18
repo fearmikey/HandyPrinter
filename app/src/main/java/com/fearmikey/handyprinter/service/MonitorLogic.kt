@@ -90,6 +90,8 @@ sealed interface OngoingContent {
     data class Printing(val printer: MonitoredPrinter, val more: Int) : OngoingContent
     /** [printer] was printing but the connection is gone; the app keeps reconnecting. */
     data class ConnectionLost(val printer: MonitoredPrinter, val more: Int) : OngoingContent
+    /** [printer] finished and the monitor waits for its bed to cool ("part ready" alert). */
+    data class BedCooling(val printer: MonitoredPrinter, val more: Int) : OngoingContent
 }
 
 data class MonitorSummary(val content: OngoingContent, val keepRunning: Boolean)
@@ -110,6 +112,8 @@ object MonitorLogic {
         nowMs: Long,
         lostTimeoutMs: Long = LOST_TIMEOUT_MS,
         graceMs: Long = LOST_GRACE_MS,
+        /** Printers whose bed the monitor watches after a finished print (see PartReadyWatcher). */
+        coolingIds: Set<String> = emptySet(),
     ): MonitorSummary {
         fun withinTimeout(p: MonitoredPrinter) = p.notConnectedSinceMs == null || nowMs - p.notConnectedSinceMs < lostTimeoutMs
         // A quick reconnect (a few seconds) shouldn't flash "connection lost".
@@ -125,13 +129,18 @@ object MonitorLogic {
         val pending = printers.filter {
             it.status != ConnectionStatus.Connected && !needsUser(it.status) && !it.state.hasReport && withinTimeout(it)
         }
+        val cooling = printers.filter { it.id in coolingIds && it.state.hasReport }
         val content = when {
             live.isNotEmpty() -> OngoingContent.Printing(live.first(), live.size - 1 + lost.size)
             lost.isNotEmpty() -> OngoingContent.ConnectionLost(lost.first(), lost.size - 1)
             pending.isNotEmpty() -> OngoingContent.Connecting
+            cooling.isNotEmpty() -> OngoingContent.BedCooling(cooling.first(), cooling.size - 1)
             else -> OngoingContent.NoActivePrints
         }
-        return MonitorSummary(content, keepRunning = live.isNotEmpty() || lost.isNotEmpty() || pending.isNotEmpty())
+        return MonitorSummary(
+            content,
+            keepRunning = live.isNotEmpty() || lost.isNotEmpty() || pending.isNotEmpty() || cooling.isNotEmpty(),
+        )
     }
 }
 
@@ -141,7 +150,20 @@ object MonitorLogic {
  * most every [minIntervalMs]. Identical content is never re-posted.
  */
 class OngoingThrottle(private val minIntervalMs: Long = MIN_INTERVAL_MS) {
-    data class Rendered(val kind: String, val title: String, val text: String, val progress: Int?)
+    /**
+     * [actions] are the notification buttons (for printer [actionsFor]); [note] is a short action
+     * result or the Stop confirmation question. A change in either is posted at once: the user
+     * just tapped something and waits for the answer.
+     */
+    data class Rendered(
+        val kind: String,
+        val title: String,
+        val text: String,
+        val progress: Int?,
+        val actions: List<NotifAction> = emptyList(),
+        val actionsFor: String? = null,
+        val note: String? = null,
+    )
 
     private var last: Rendered? = null
     private var lastAtMs = Long.MIN_VALUE / 2
@@ -150,7 +172,7 @@ class OngoingThrottle(private val minIntervalMs: Long = MIN_INTERVAL_MS) {
     fun decide(r: Rendered, nowMs: Long): Long {
         val l = last
         if (l == r) return -1
-        if (l == null || l.kind != r.kind || l.progress != r.progress) return 0
+        if (l == null || l.kind != r.kind || l.progress != r.progress || l.actions != r.actions || l.note != r.note) return 0
         val wait = lastAtMs + minIntervalMs - nowMs
         return if (wait <= 0) 0 else wait
     }

@@ -53,21 +53,43 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.data.PrinterConfig
+import com.fearmikey.handyprinter.printer.GcodeState
 import com.fearmikey.handyprinter.ui.common.SectionCard
+import com.fearmikey.handyprinter.ui.common.ValueDialog
+
+/**
+ * What the Control tab allows. Moving and homing are locked during a job (running or paused) so
+ * the print lines up when it resumes; extruding/retracting and heater targets are allowed while
+ * paused for a filament swap. The G-code console stays locked during a job (it can move axes).
+ */
+internal data class ControlRules(val motion: Boolean, val extrude: Boolean, val temperatures: Boolean, val gcode: Boolean)
+
+internal fun controlRules(state: GcodeState, connected: Boolean): ControlRules {
+    val idle = !state.isActive
+    val paused = state == GcodeState.PAUSE
+    return ControlRules(
+        motion = connected && idle,
+        extrude = connected && (idle || paused),
+        temperatures = connected && (idle || paused),
+        gcode = connected && idle,
+    )
+}
 
 @Composable
 fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
     val s by vm.state.collectAsState()
     val connected by vm.connected.collectAsState()
-    // Motion and G-code are locked while printing, and while the printer can't be reached.
-    val busy = s.gcodeState.isActive || !connected
+    val rules = controlRules(s.gcodeState, connected)
+    // Motion and G-code are locked while printing or paused, and while the printer can't be reached.
+    val busy = !rules.motion
     var step by remember { mutableFloatStateOf(10f) }
     var showCalibration by remember { mutableStateOf(false) }
+    var editingTemp by remember { mutableStateOf<String?>(null) }
 
     if (!connected) OfflineNotice(vm)
     if (s.gcodeState.isActive) {
         Text(
-            stringResource(R.string.control_busy_hint),
+            stringResource(if (s.gcodeState == GcodeState.PAUSE) R.string.control_paused_hint else R.string.control_busy_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -124,11 +146,21 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { vm.extrude(-10) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = { vm.extrude(-10) }, enabled = rules.extrude, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.control_retract_10))
             }
-            FilledTonalButton(onClick = { vm.extrude(10) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+            FilledTonalButton(onClick = { vm.extrude(10) }, enabled = rules.extrude, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.control_extrude_10))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        // Heater targets next to the extruder buttons, so a filament swap needs no tab change.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { editingTemp = "nozzle" }, enabled = rules.temperatures, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.control_set_nozzle, s.nozzleTarget.toInt()), maxLines = 1)
+            }
+            OutlinedButton(onClick = { editingTemp = "bed" }, enabled = rules.temperatures, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.control_set_bed, s.bedTarget.toInt()), maxLines = 1)
             }
         }
     }
@@ -152,7 +184,7 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
             Text(stringResource(R.string.control_calibration_button))
         }
         Spacer(Modifier.height(12.dp))
-        GcodeConsole(enabled = !busy, onSend = vm::sendGcode)
+        GcodeConsole(enabled = rules.gcode, onSend = vm::sendGcode)
     }
 
     SectionCard(stringResource(R.string.control_printer_info), icon = Icons.Default.Info) {
@@ -176,6 +208,12 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
     }
 
     if (showCalibration) CalibrationDialog(onStart = vm::calibrate, onDismiss = { showCalibration = false })
+    when (editingTemp) {
+        "nozzle" -> ValueDialog(stringResource(R.string.print_nozzle_target), s.nozzleTarget.toInt(), 0..300, 5, "°C",
+            vm::setNozzle) { editingTemp = null }
+        "bed" -> ValueDialog(stringResource(R.string.print_bed_target), s.bedTarget.toInt(), 0..120, 5, "°C",
+            vm::setBed) { editingTemp = null }
+    }
 }
 
 @Composable
