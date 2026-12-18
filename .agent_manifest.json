@@ -2,7 +2,7 @@
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
     "last_updated": "2026-12-18",
-    "app_version": "1.0.2 (versionCode 3)"
+    "app_version": "1.1.0 (versionCode 4)"
   },
   "project": {
     "name": "Handy Printer",
@@ -216,7 +216,7 @@
     }
   },
   "known_gaps_and_stubs": [
-    "Partially verified on hardware: on a P1S, MQTT/TLS connect + certificate pinning, FTPS file browsing, AMS status, printer controls/settings and the TLS JPEG camera stream (port 6000) work (owner-tested 2026-12-02). Still unverified on P1S: starting a print, calibration. X1/A1/H2D untested; protocol details there follow community documentation (OpenBambuAPI, ha-bambulab behaviour). FTPS data-channel session resumption (SSLEngine path) and the 30 s no-report watchdog are verified only against the fake printer harness, not on a P1S.",
+    "Partially verified on hardware: on a P1S, MQTT/TLS connect + certificate pinning, FTPS file browsing, AMS status, printer controls/settings and the TLS JPEG camera stream (port 6000) work (owner-tested 2026-12-02). Owner-tested on a P1S 2026-12-18 (1.1.0 test build): notification actions including the confirmed two-step Stop, the part-ready alert, the current-job thumbnail, print history, HMS explanation text, the paused-print controls, camera snapshot and camera pinch zoom / pan. Still unverified on P1S: starting a print, calibration. X1/A1/H2D untested; protocol details there follow community documentation (OpenBambuAPI, ha-bambulab behaviour). FTPS data-channel session resumption (SSLEngine path) and the 30 s no-report watchdog are verified only against the fake printer harness, not on a P1S.",
     "RTSPS camera relies on Media3 RTSP tolerating rtsps:// Content-Base URIs through the loopback proxy; unverified on hardware.",
     "project_file print start uses url 'ftp://<path>' (e.g. ftp:///cache/x.3mf), the form OpenBambuAPI documents (https://github.com/Doridian/OpenBambuAPI/blob/main/mqtt.md); unverified on P1S hardware, as are file names with spaces (sent unencoded) and the ams_mapping layout (one entry per project filament id, Bambu Studio style; OpenBambuAPI describes a fixed 5-entry layout).",
     "Calibration option bits (bed=2, vibration=4, motor noise=8) and H2D packed extruder temperatures are unverified.",
@@ -227,6 +227,6 @@
     "fastlane images (icon.png, featureGraphic.png, screenshots) not provided yet.",
     "The application/octet-stream share filters make Handy Printer show up for any generic binary file; non-.3mf/.gcode files are rejected with a message. Multi-file shares typed */* (some senders use it for mixed batches) don't list Handy Printer. Multi-file sharing is untested on a device.",
     "Opening the print sheet for a .3mf on the printer downloads the whole file over FTPS to read slice_info.config and the plate PNG (no ranged reads / parsed-project cache yet).",
-    "Current-job thumbnail and print history are verified only with the debug simulator: on a real P1S the gcode_file/subtask_name values for prints started by this app, the slicer or the printer screen, file names with characters the printer re-encodes, and whole-file RETR of large projects are unverified; multi-plate jobs started elsewhere show no thumbnail (plate unknown). The thumbnail is not used as the monitor notification's large icon yet."
+    "Current-job thumbnail and print history were owner-tested on a P1S on 2026-12-18; the edge cases are still verified only with the debug simulator: on a real P1S the gcode_file/subtask_name values for prints started by this app, the slicer or the printer screen, file names with characters the printer re-encodes, and whole-file RETR of large projects are unverified; multi-plate jobs started elsewhere show no thumbnail (plate unknown). The thumbnail is not used as the monitor notification's large icon yet."
   ]
 }
