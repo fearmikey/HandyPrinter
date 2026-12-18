@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -43,6 +44,24 @@ object Notifications {
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    /**
+     * A button on the ongoing notification. Immutable, explicit (own receiver only), and unique
+     * per printer + action: the request code and the data URI both carry them, so two printers'
+     * buttons never replace each other's intents.
+     */
+    fun actionIntent(context: Context, printerId: String, action: NotifAction): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        ACTION_REQUEST_BASE + (printerId.hashCode() and 0xFFFF) * NotifAction.entries.size + action.ordinal,
+        Intent(context, NotificationActionReceiver::class.java)
+            .setAction(NotificationActionReceiver.ACTION)
+            .setData(Uri.Builder().scheme("handyprinter").authority("notification-action").appendPath(printerId).appendPath(action.name).build())
+            .putExtra(NotificationActionReceiver.EXTRA_PRINTER, printerId)
+            .putExtra(NotificationActionReceiver.EXTRA_ACTION, action.name),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private const val ACTION_REQUEST_BASE = 0x100000
 
     fun canPost(context: Context): Boolean =
         Build.VERSION.SDK_INT < 33 ||
