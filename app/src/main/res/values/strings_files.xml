@@ -44,9 +44,6 @@
     <string name="files_error_no_printer">No printer selected</string>
     <string name="files_error_cant_write">Can\'t write to the selected file</string>
     <string name="files_error_cant_read">Can\'t read the selected file</string>
-    <string name="files_error_login_rejected">Login rejected: check the access code</string>
-    <string name="files_error_timeout">The printer did not answer (is it on and in LAN mode?)</string>
-    <string name="files_error_connect">Can\'t connect to the printer\'s storage (port 990)</string>
 
     <!-- Print sheet -->
     <string name="print_sheet_reading">Reading project…</string>

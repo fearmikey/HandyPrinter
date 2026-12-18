@@ -71,7 +71,7 @@ fun FilamentTab(vm: PrinterViewModel) {
     var selectedTray by remember { mutableStateOf<Tray?>(null) }
     var editTray by remember { mutableStateOf<Tray?>(null) }
 
-    if (!connected) OfflineNotice()
+    if (!connected) OfflineNotice(vm)
     if (s.ams.units.isEmpty()) {
         SectionCard("AMS", icon = Icons.Default.Inventory2) {
             Text(

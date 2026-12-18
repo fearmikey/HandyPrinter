@@ -58,8 +58,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -91,9 +93,11 @@ import java.util.Date
 fun PrintTab(vm: PrinterViewModel, cfg: PrinterConfig, onEditPresets: () -> Unit) {
     val s by vm.state.collectAsState()
     val connected by vm.connected.collectAsState()
-    if (!connected) OfflineNotice()
-    if (s.printErrorFormatted != null || s.hms.isNotEmpty()) AlertsCard(s)
-    JobCard(vm, s, connected)
+    val stopRequestedFor by vm.stopRequestedFor.collectAsState()
+    val stopped = printEndedByUser(s, stopRequestedFor)
+    if (!connected) OfflineNotice(vm)
+    if ((s.printErrorFormatted != null && !stopped) || s.hms.isNotEmpty()) AlertsCard(s, showPrintError = !stopped)
+    JobCard(vm, s, connected, stopped)
     TemperatureCard(vm, s, cfg, connected, onEditPresets)
     FansCard(vm, s, cfg, connected)
     SpeedLightCard(vm, s, connected)
@@ -103,9 +107,42 @@ fun PrintTab(vm: PrinterViewModel, cfg: PrinterConfig, onEditPresets: () -> Unit
 internal fun showDoneAt(state: GcodeState, remainingMinutes: Int, connected: Boolean): Boolean =
     connected && remainingMinutes > 0 && state.isActive && state != GcodeState.PAUSE
 
+/**
+ * A FAILED job the user ended: the printer's "cancelled" print error ([PrinterState.isUserCancel]),
+ * or Stop pressed in this app for this job ([stopRequestedFor] = its [PrinterState.jobKey]).
+ * Shown as a neutral "Stopped" instead of a red failure.
+ */
+internal fun printEndedByUser(s: PrinterState, stopRequestedFor: String?): Boolean =
+    s.gcodeState == GcodeState.FAILED && (s.isUserCancel || (stopRequestedFor != null && stopRequestedFor == s.jobKey))
+
+/** Age of the last status report in a readable unit. */
+internal data class LastUpdate(val value: Long, val unit: Unit) {
+    enum class Unit { SECONDS, MINUTES, HOURS }
+}
+
+/** Age of [lastReportAt] (wall-clock ms) at [now], or null when no report arrived yet. */
+internal fun lastUpdateAge(lastReportAt: Long, now: Long): LastUpdate? {
+    if (lastReportAt <= 0L) return null
+    val s = ((now - lastReportAt) / 1000).coerceAtLeast(0)
+    return when {
+        s < 60 -> LastUpdate(s, LastUpdate.Unit.SECONDS)
+        s < 3600 -> LastUpdate(s / 60, LastUpdate.Unit.MINUTES)
+        else -> LastUpdate(s / 3600, LastUpdate.Unit.HOURS)
+    }
+}
+
 /** Shown at the top of each printer page while the printer is unreachable. */
 @Composable
-fun OfflineNotice() {
+fun OfflineNotice(vm: PrinterViewModel) {
+    val lastReportAt by vm.lastReportAt.collectAsState()
+    // Ticks once a second while shown, for "Last update 12 s ago".
+    val now by produceState(System.currentTimeMillis(), lastReportAt) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val age = lastUpdateAge(lastReportAt, now)
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(12.dp),
@@ -113,17 +150,31 @@ fun OfflineNotice() {
     ) {
         Icon(Icons.Default.CloudOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
-        Text(
-            stringResource(R.string.print_offline_notice),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column {
+            Text(
+                stringResource(R.string.print_offline_notice),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (age != null) {
+                val res = when (age.unit) {
+                    LastUpdate.Unit.SECONDS -> R.string.print_last_update_seconds
+                    LastUpdate.Unit.MINUTES -> R.string.print_last_update_minutes
+                    LastUpdate.Unit.HOURS -> R.string.print_last_update_hours
+                }
+                Text(
+                    stringResource(res, age.value.toInt()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean) {
+private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean, stopped: Boolean) {
     var confirm by remember { mutableStateOf<String?>(null) }
     val haptics = LocalHapticFeedback.current
     val showProgress = s.gcodeState.isActive || s.gcodeState == GcodeState.FINISH
@@ -148,7 +199,8 @@ private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                StatusChip(stringResource(s.gcodeState.labelRes), stateColor(s.gcodeState))
+                if (stopped) StatusChip(stringResource(R.string.gcode_state_stopped), MaterialTheme.colorScheme.onSurfaceVariant)
+                else StatusChip(stringResource(s.gcodeState.labelRes), stateColor(s.gcodeState))
                 if (s.gcodeState.isActive && s.stageId != 0) {
                     s.stageLabelRes?.let {
                         Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -278,7 +330,7 @@ private fun stateColor(st: GcodeState) = when (st) {
 }
 
 @Composable
-private fun AlertsCard(s: PrinterState) {
+private fun AlertsCard(s: PrinterState, showPrintError: Boolean) {
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -289,7 +341,7 @@ private fun AlertsCard(s: PrinterState) {
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.print_alerts_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
             }
-            s.printErrorFormatted?.let {
+            s.printErrorFormatted?.takeIf { showPrintError }?.let {
                 Text(stringResource(R.string.print_error, it), color = MaterialTheme.colorScheme.onErrorContainer)
             }
             s.hms.forEach {

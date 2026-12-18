@@ -64,7 +64,7 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
     var step by remember { mutableFloatStateOf(10f) }
     var showCalibration by remember { mutableStateOf(false) }
 
-    if (!connected) OfflineNotice()
+    if (!connected) OfflineNotice(vm)
     if (s.gcodeState.isActive) {
         Text(
             stringResource(R.string.control_busy_hint),

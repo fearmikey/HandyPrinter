@@ -15,6 +15,8 @@ import com.fearmikey.handyprinter.data.PrinterConfig
 import com.fearmikey.handyprinter.files.ProjectInfo
 import com.fearmikey.handyprinter.files.ThreeMf
 import com.fearmikey.handyprinter.net.RemoteFile
+import com.fearmikey.handyprinter.net.uploadCancellable
+import com.fearmikey.handyprinter.ui.files.FilesViewModel
 import com.fearmikey.handyprinter.ui.files.Transfer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -195,7 +197,8 @@ class SendFileViewModel(app: Application) : AndroidViewModel(app) {
                         _transfer.value = Transfer(label, 0, total)
                         withContext(Dispatchers.IO) {
                             conn.openStorage().use { storage ->
-                                local.inputStream().use { input -> storage.upload(path, input) { _transfer.value = Transfer(label, it, total) } }
+                                // Cancel (dismiss) aborts the data connection and deletes the partial file.
+                                local.inputStream().use { input -> storage.uploadCancellable(path, input) { _transfer.value = Transfer(label, it, total) } }
                             }
                         }
                         last = Uploaded(cfg.id, dir, RemoteFile(inc.name, path, false, total, ""), inc.project, print)
@@ -205,7 +208,7 @@ class SendFileViewModel(app: Application) : AndroidViewModel(app) {
                         throw e
                     } catch (e: Exception) {
                         failed = true
-                        updateFile(inc.key) { it.copy(sendError = friendly(e)) }
+                        updateFile(inc.key) { it.copy(sendError = friendly(e, cfg.host)) }
                     }
                 }
                 val done = last
@@ -237,12 +240,8 @@ class SendFileViewModel(app: Application) : AndroidViewModel(app) {
         incomingDir.deleteRecursively()
     }
 
-    private fun friendly(e: Exception): String = when {
-        e.message?.contains("530") == true -> str(R.string.files_error_login_rejected)
-        e is java.net.SocketTimeoutException -> str(R.string.files_error_timeout)
-        e is java.net.ConnectException -> str(R.string.files_error_connect)
-        else -> e.message ?: e.javaClass.simpleName
-    }
+    private fun friendly(e: Exception, host: String): String =
+        FilesViewModel.storageError(e, host).describe(getApplication())
 
     companion object {
         private const val INCOMING_DIR = "incoming"
