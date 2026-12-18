@@ -76,7 +76,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.data.PrinterConfig
+import com.fearmikey.handyprinter.printer.ErrorDescription
 import com.fearmikey.handyprinter.printer.GcodeState
+import com.fearmikey.handyprinter.printer.HmsText
 import com.fearmikey.handyprinter.printer.PrinterState
 import com.fearmikey.handyprinter.printer.SpeedLevel
 import com.fearmikey.handyprinter.ui.common.formatMinutes
@@ -343,6 +345,7 @@ private fun AlertsCard(s: PrinterState, showPrintError: Boolean) {
             }
             s.printErrorFormatted?.takeIf { showPrintError }?.let {
                 Text(stringResource(R.string.print_error, it), color = MaterialTheme.colorScheme.onErrorContainer)
+                HmsText.describePrintError(s.printError)?.let { d -> AlertDescription(d) }
             }
             s.hms.forEach {
                 Text(
@@ -350,6 +353,7 @@ private fun AlertsCard(s: PrinterState, showPrintError: Boolean) {
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                HmsText.describe(it)?.let { d -> AlertDescription(d) }
             }
             Text(
                 stringResource(R.string.print_alerts_hint),
@@ -358,6 +362,24 @@ private fun AlertsCard(s: PrinterState, showPrintError: Boolean) {
             )
         }
     }
+}
+
+/** Plain-language meaning under an alert code, prefixed with the AMS slot when the code names one. */
+@Composable
+private fun AlertDescription(d: ErrorDescription) {
+    val text = stringResource(d.textRes)
+    val unit = d.amsUnit
+    val where = when {
+        unit != null && d.amsSlot != null -> stringResource(R.string.hms_ams_slot, HmsText.amsLetter(unit), d.amsSlot + 1)
+        unit != null -> stringResource(R.string.hms_ams_unit, HmsText.amsLetter(unit))
+        else -> null
+    }
+    Text(
+        if (where != null) stringResource(R.string.hms_where_text, where, text) else text,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(start = 12.dp),
+    )
 }
 
 private enum class TempTarget { NOZZLE, BED, CHAMBER }

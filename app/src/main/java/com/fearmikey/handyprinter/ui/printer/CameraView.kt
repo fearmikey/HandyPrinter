@@ -1,7 +1,10 @@
 package com.fearmikey.handyprinter.ui.printer
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
@@ -12,6 +15,7 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VideocamOff
@@ -32,6 +37,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -82,6 +91,12 @@ import com.fearmikey.handyprinter.net.RtspTlsProxy
 import com.fearmikey.handyprinter.printer.PrinterConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Gives the snapshot button the current full camera frame; each stream implementation sets [grab]. */
+internal class FrameGrabber {
+    var grab: (() -> Bitmap?)? = null
+}
 
 /** Live view of the printer camera; chooses RTSP-over-TLS or the JPEG stream by model. */
 @Composable
@@ -96,13 +111,49 @@ fun CameraView(
     // Zoom resets whenever the stream restarts (other printer, paused, reconnected).
     var zoom by remember(connection, playing, connected) { mutableStateOf(CameraZoom()) }
     val streaming = kind != CameraKind.NONE && connected && playing
+    val grabber = remember(connection) { FrameGrabber() }
+    // Own snackbar host: in full screen the camera sits in a dialog, above the screen's snackbar.
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    fun takeSnapshot() {
+        if (!snapshotSupported()) return
+        val frame = grabber.grab?.invoke()
+        scope.launch {
+            if (frame == null) {
+                snackbar.showSnackbar(resources.getString(R.string.camera_snapshot_no_frame))
+                return@launch
+            }
+            val name = snapshotFileName(connection.config.name, System.currentTimeMillis())
+            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveSnapshot(context, frame, name) else null
+            if (uri == null) {
+                snackbar.showSnackbar(resources.getString(R.string.camera_snapshot_failed))
+                return@launch
+            }
+            val result = snackbar.showSnackbar(
+                resources.getString(R.string.camera_snapshot_saved),
+                actionLabel = resources.getString(R.string.camera_snapshot_open),
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "image/jpeg")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                try {
+                    context.startActivity(view)
+                } catch (_: ActivityNotFoundException) {
+                    // No gallery / viewer installed: the picture is still saved.
+                }
+            }
+        }
+    }
     Box(modifier.background(Color.Black).clipToBounds(), contentAlignment = Alignment.Center) {
         when {
             kind == CameraKind.NONE -> CameraMessage(stringResource(R.string.camera_disabled))
             !connected -> CameraMessage(stringResource(R.string.camera_waiting))
             !playing -> CameraMessage(stringResource(R.string.camera_paused))
             else -> ZoomableStream(zoom, onZoom = { zoom = it }) { onAspect ->
-                if (kind == CameraKind.RTSPS) RtspCamera(connection, onAspect) else JpegCamera(connection, onAspect)
+                if (kind == CameraKind.RTSPS) RtspCamera(connection, onAspect, grabber) else JpegCamera(connection, onAspect, grabber)
             }
         }
         if (kind != CameraKind.NONE && connected) {
@@ -125,14 +176,22 @@ fun CameraView(
                 ) {
                     Icon(if (playing) Icons.Default.Stop else Icons.Default.PlayArrow, stringResource(R.string.camera_toggle_live))
                 }
-                if (onFullscreen != null) {
-                    FilledTonalIconButton(
-                        onClick = onFullscreen,
-                        modifier = Modifier.align(Alignment.BottomEnd).size(40.dp),
-                    ) { Icon(Icons.Default.Fullscreen, stringResource(R.string.camera_fullscreen)) }
+                Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (streaming && snapshotSupported()) {
+                        FilledTonalIconButton(onClick = ::takeSnapshot, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Default.PhotoCamera, stringResource(R.string.camera_snapshot))
+                        }
+                    }
+                    if (onFullscreen != null) {
+                        FilledTonalIconButton(
+                            onClick = onFullscreen,
+                            modifier = Modifier.size(40.dp),
+                        ) { Icon(Icons.Default.Fullscreen, stringResource(R.string.camera_fullscreen)) }
+                    }
                 }
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp))
     }
 }
 
@@ -219,15 +278,22 @@ private fun CameraMessage(text: String, loading: Boolean = false) {
 }
 
 @Composable
-private fun JpegCamera(connection: PrinterConnection, onAspect: (Float) -> Unit) {
+private fun JpegCamera(connection: PrinterConnection, onAspect: (Float) -> Unit, grabber: FrameGrabber) {
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
+    // The decoded frame as received (full resolution, zoom not applied), for snapshots.
+    var lastBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var lastFrameAt by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val unavailable = stringResource(R.string.camera_unavailable)
     val aspect by rememberUpdatedState(onAspect)
+    DisposableEffect(grabber) {
+        grabber.grab = { lastBitmap }
+        onDispose { grabber.grab = null }
+    }
     fun show(bitmap: Bitmap) {
         frame = bitmap.asImageBitmap()
+        lastBitmap = bitmap
         if (bitmap.height > 0) aspect(bitmap.width.toFloat() / bitmap.height)
         lastFrameAt = System.currentTimeMillis()
         error = null
@@ -301,7 +367,7 @@ private fun StaleMarker(seconds: Long) {
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun RtspCamera(connection: PrinterConnection, onAspect: (Float) -> Unit) {
+private fun RtspCamera(connection: PrinterConnection, onAspect: (Float) -> Unit, grabber: FrameGrabber) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -363,10 +429,22 @@ private fun RtspCamera(connection: PrinterConnection, onAspect: (Float) -> Unit)
         }
     }
 
+    var textureView by remember { mutableStateOf<TextureView?>(null) }
+    DisposableEffect(grabber, player) {
+        // Read the video at its own size, so the snapshot is the full frame whatever the view size or zoom.
+        grabber.grab = grab@{
+            val view = textureView ?: return@grab null
+            if (!ready) return@grab null
+            val size = player.videoSize
+            if (size.width > 0 && size.height > 0) view.getBitmap(size.width, size.height) else view.bitmap
+        }
+        onDispose { grabber.grab = null }
+    }
+
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // TextureView (not SurfaceView) so the zoom's graphicsLayer scale applies to the video.
         AndroidView(
-            factory = { TextureView(it) },
+            factory = { TextureView(it).also { v -> textureView = v } },
             update = { player.setVideoTextureView(it) },
             modifier = Modifier.fillMaxSize(),
         )
