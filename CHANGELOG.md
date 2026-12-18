@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file.
 - Printer alerts explain the most common HMS and print error codes in plain words (filament runout, AMS feed problems, clogs, spaghetti / first-layer detection, heater and fan faults, cancelled jobs...), naming the AMS slot when the code points at one. Unknown codes still show just the code.
 - While a print is paused, the Control tab allows extrude / retract and setting the nozzle and bed temperatures (for a filament swap); moving and homing stay locked, and a hint says why.
 - Camera snapshot button (inline and full screen, Android 10 and newer): saves the current full camera frame to Pictures/HandyPrinter, with an Open action.
+- The Print tab shows a preview of the plate being printed next to the job name, read from the job's .3mf on the printer's storage (cached, fetched once per job).
+- Print history: every job your printers run while the app is connected is recorded on the phone (name, result, start, duration, weight). Open it from the History button on the Files tab; "Print again" opens the print sheet for the same file and plate if it's still on the printer. Delete single entries or clear the history (also in Settings).
 
 ### Changed
 

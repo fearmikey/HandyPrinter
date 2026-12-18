@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.appContainer
 import com.fearmikey.handyprinter.data.PrinterConfig
+import com.fearmikey.handyprinter.data.history.HistoryEntry
 import com.fearmikey.handyprinter.files.ProjectInfo
 import com.fearmikey.handyprinter.files.ThreeMf
 import com.fearmikey.handyprinter.net.FtpsClient
@@ -54,6 +55,8 @@ data class PrintRequest(
     val project: ProjectInfo?,
     val loading: Boolean,
     val error: String? = null,
+    /** Plate to preselect ("Print again" of a history entry); null = the first plate. */
+    val plate: Int? = null,
 )
 
 /** The printer's storage over implicit FTPS: browse, upload, download, delete, print. */
@@ -304,14 +307,14 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Downloads a .3mf to the cache to read its plates, filaments and thumbnails. */
-    fun preparePrint(file: RemoteFile) {
+    fun preparePrint(file: RemoteFile, plate: Int? = null) {
         printJob?.cancel()
         holdConnection(printer.value?.id)
         if (!file.name.endsWith(".3mf", true)) {
             _printRequest.value = PrintRequest(file, null, loading = false)
             return
         }
-        val request = PrintRequest(file, null, loading = true)
+        val request = PrintRequest(file, null, loading = true, plate = plate)
         _printRequest.value = request
         printJob = viewModelScope.launch {
             // One temp file per request: two quick Print taps must not share (or delete) each other's file.
@@ -321,14 +324,49 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 withFtp { ftp -> cache.outputStream().use { ftp.downloadCancellable(file.path, it) } }
                 val info = withContext(Dispatchers.IO) { ThreeMf.read(cache) }
-                publish(PrintRequest(file, info, loading = false))
+                publish(PrintRequest(file, info, loading = false, plate = plate))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                publish(PrintRequest(file, null, loading = false, error = friendly(e)))
+                publish(PrintRequest(file, null, loading = false, error = friendly(e), plate = plate))
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) { cache.delete() }
             }
+        }
+    }
+
+    /**
+     * "Print again" from the print history: switches to the entry's printer and folder and opens
+     * the print sheet for its file if it is still on the printer's storage.
+     */
+    fun printAgain(entry: HistoryEntry) {
+        viewModelScope.launch {
+            val path = entry.filePath
+            if (path == null) {
+                _messages.tryEmit(str(R.string.history_msg_file_unknown, entry.name))
+                return@launch
+            }
+            if (store.get(entry.printerId) == null) {
+                _messages.tryEmit(str(R.string.history_msg_printer_gone, entry.printerName))
+                return@launch
+            }
+            store.select(entry.printerId)
+            printer.first { it?.id == entry.printerId }
+            lastPrinterId = entry.printerId
+            val dir = path.substringBeforeLast('/', "").ifEmpty { "/" }
+            val name = path.substringAfterLast('/')
+            _dir.value = dir
+            refresh()
+            val file = try {
+                withFtp { it.list(dir) }.firstOrNull { !it.isDirectory && it.name == name }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.tryEmit(str(R.string.history_msg_storage_error, friendly(e)))
+                return@launch
+            }
+            if (file == null) _messages.tryEmit(str(R.string.history_msg_file_gone, name))
+            else preparePrint(file, entry.plate)
         }
     }
 
@@ -368,7 +406,11 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _messages.tryEmit(if (sent) str(R.string.files_msg_print_started, file.name) else str(R.string.not_connected))
-            if (sent) dismissPrint()
+            if (sent) {
+                // Links the job the printer reports next to this exact file and plate (history, thumbnail).
+                container.history.noteStarted(p.id, file.path, if (file.name.endsWith(".3mf", true)) plate else null)
+                dismissPrint()
+            }
         } finally {
             container.connections.release(p.id)
         }

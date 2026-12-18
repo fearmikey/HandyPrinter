@@ -2,6 +2,9 @@ package com.fearmikey.handyprinter
 
 import android.app.Application
 import com.fearmikey.handyprinter.data.PrinterStore
+import com.fearmikey.handyprinter.data.history.HistoryRecorder
+import com.fearmikey.handyprinter.data.history.JobInfoRepository
+import com.fearmikey.handyprinter.data.history.PrintHistoryStore
 import com.fearmikey.handyprinter.printer.ConnectionManager
 import com.fearmikey.handyprinter.service.Notifications
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +16,12 @@ class AppContainer(app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val store = PrinterStore(app)
     val connections = ConnectionManager(store, appScope)
+    val history = PrintHistoryStore(app)
+    val jobInfo = JobInfoRepository(app, connections, history, appScope)
+
+    init {
+        HistoryRecorder(connections, store, history, jobInfo, appScope).start()
+    }
 }
 
 class HandyPrinterApp : Application() {

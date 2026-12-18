@@ -44,6 +44,8 @@ internal class SimulatedP1S : SimulatedPrinter {
     private var totalLayers = 0
     private var subtask = ""
     private var gcodeFile = ""
+    /** `gcode_start_time` (epoch seconds) of the current job; 0 before the first job. */
+    private var startTime = 0L
     private var nozzle = 26.0
     private var nozzleTarget = 0.0
     private var bed = 25.0
@@ -124,6 +126,7 @@ internal class SimulatedP1S : SimulatedPrinter {
         "fast" to "Toggle 10× speed",
         "cf" to "Slot 4: PLA-CF",
         "camera" to "Toggle camera outage",
+        "external" to "Start Calibration_Cube on the printer",
     )
 
     override fun trigger(eventId: String) = request(PrinterCommands.gcode(";sim $eventId"))
@@ -197,9 +200,12 @@ internal class SimulatedP1S : SimulatedPrinter {
                 val mapping = p.optJSONArray("ams_mapping")
                 val firstTray = (0 until (mapping?.length() ?: 0)).map { mapping!!.optInt(it, -1) }.firstOrNull { it >= 0 }
                 val tray = if (!p.optBoolean("use_ams", true)) 254 else firstTray ?: 0
+                // Like P1 firmware in LAN mode: gcode_file is the project's file name (not the plate
+                // G-code), so the app has to find the file on storage to show its thumbnail.
+                val url = p.optString("url").removePrefix("ftp://")
                 startJob(
                     name = p.optString("subtask_name").ifBlank { p.optString("file").substringBeforeLast('.') },
-                    file = p.optString("param"),
+                    file = url.substringAfterLast('/').ifBlank { p.optString("param") },
                     tray = tray,
                     leveling = p.optBoolean("bed_leveling"),
                     flow = p.optBoolean("flow_cali"),
@@ -272,6 +278,9 @@ internal class SimulatedP1S : SimulatedPrinter {
                 type = "PLA-CF"; color = "2B2B2DFF"; sub = "PLA-CF"; remain = 60; min = 210; max = 240; idx = "GFA50"
             }
             "camera" -> cameraDown = !cameraDown
+            // A job started on the printer's own screen: the app has no hint which file it is.
+            "external" -> startJob("Calibration_Cube", "Calibration_Cube.3mf", trayNow.takeIf { it != 255 } ?: 0,
+                leveling = false, flow = false, vibration = false)
         }
     }
 
@@ -287,6 +296,7 @@ internal class SimulatedP1S : SimulatedPrinter {
         printError = 0
         subtask = name
         gcodeFile = file
+        startTime = System.currentTimeMillis() / 1000
         trayNow = tray
         // Deterministic but varied job length per file: 25 min .. 3 h, 0.2 mm layers.
         val h = abs(name.hashCode())
@@ -411,6 +421,7 @@ internal class SimulatedP1S : SimulatedPrinter {
         put("total_layer_num", totalLayers)
         put("subtask_name", subtask)
         put("gcode_file", gcodeFile)
+        put("gcode_start_time", startTime.toString())
         put("nozzle_temper", nozzle)
         put("nozzle_target_temper", nozzleTarget)
         put("bed_temper", bed)

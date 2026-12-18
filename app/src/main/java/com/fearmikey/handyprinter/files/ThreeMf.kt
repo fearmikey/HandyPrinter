@@ -35,6 +35,50 @@ object ThreeMf {
     private const val MAX_SLICE_INFO_BYTES = 4 * 1024 * 1024
     private const val MAX_THUMB_PX = 1024
     private val PLATE_GCODE = Regex("Metadata/plate_\\d+\\.gcode")
+    private val PLATE_GCODE_INDEX = Regex("Metadata/plate_(\\d+)\\.gcode")
+    private const val MAX_PNG_BYTES = 4 * 1024 * 1024
+
+    /**
+     * The plate a running job prints: [hint] (from the report or from this app's own Print) when
+     * the file has that plate, else the only sliced plate ([gcodePlates]), else the only plate in
+     * slice_info. Null when it can't be told (several plates, no hint): better no picture than
+     * the wrong one.
+     */
+    fun choosePlate(hint: Int?, gcodePlates: Set<Int>, slicePlates: List<Int>): Int? {
+        val known = gcodePlates.ifEmpty { slicePlates.toSet() }
+        if (hint != null && (known.isEmpty() || hint in known)) return hint
+        if (hint != null) return null
+        if (gcodePlates.size == 1) return gcodePlates.first()
+        if (gcodePlates.isEmpty() && slicePlates.size == 1) return slicePlates.first()
+        return null
+    }
+
+    /** The running job's plate in a project: thumbnail PNG bytes (for the disk cache) and weight. */
+    class JobPlate(val plate: Int?, val png: ByteArray?, val weightGrams: Double?)
+
+    fun readJobPlate(file: File, plateHint: Int?): JobPlate = ZipFile(file).use { zip ->
+        val slice = zip.getEntry("Metadata/slice_info.config")?.let { e ->
+            zip.getInputStream(e).use { parseSliceInfo(readLimited(it, MAX_SLICE_INFO_BYTES).toString(Charsets.UTF_8)) }
+        }.orEmpty()
+        val gcodePlates = zip.entries().asSequence()
+            .mapNotNull { PLATE_GCODE_INDEX.matchEntire(it.name)?.groupValues?.get(1)?.toIntOrNull() }.toSet()
+        val plate = choosePlate(plateHint, gcodePlates, slice.map { it.index })
+            ?: return@use JobPlate(null, null, null)
+        val png = zip.getEntry("Metadata/plate_$plate.png")?.let { e ->
+            zip.getInputStream(e).use { readLimited(it, MAX_PNG_BYTES) }
+        }
+        JobPlate(plate, png, slice.firstOrNull { it.index == plate }?.weightGrams?.takeIf { it > 0 })
+    }
+
+    /** Decodes a cached plate PNG, downsampled like the print sheet's thumbnails. */
+    fun decodeThumbnail(png: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(png, 0, png.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > MAX_THUMB_PX || bounds.outHeight / sample > MAX_THUMB_PX) sample *= 2
+        return BitmapFactory.decodeByteArray(png, 0, png.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
 
     // Files may come from the internet (shared in), so reads are bounded and thumbnails downsampled.
     fun read(file: File): ProjectInfo = ZipFile(file).use { zip ->

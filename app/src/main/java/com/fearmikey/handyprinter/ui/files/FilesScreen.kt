@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
@@ -90,6 +91,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
@@ -117,6 +119,7 @@ import com.fearmikey.handyprinter.ui.common.IconBadge
 import com.fearmikey.handyprinter.ui.common.formatBytes
 import com.fearmikey.handyprinter.ui.common.formatMinutes
 import com.fearmikey.handyprinter.ui.common.parseRgba
+import com.fearmikey.handyprinter.ui.history.HistoryScreen
 import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,6 +135,19 @@ fun FilesScreen(vm: FilesViewModel = viewModel(), onAddPrinter: () -> Unit = {})
     val state by vm.printerState.collectAsState()
     val overwrite by vm.overwrite.collectAsState()
     val snackbar = remember { SnackbarHostState() }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    // Collected above the history overlay too: "Print again" reports a missing file right after closing it.
+    LaunchedEffect(vm) { vm.messages.collectLatest { snackbar.showSnackbar(it) } }
+
+    if (showHistory) {
+        // Over the file list; Back returns to it. "Print again" closes it and opens the print sheet here.
+        BackHandler { showHistory = false }
+        HistoryScreen(
+            onBack = { showHistory = false },
+            onPrintAgain = { e -> showHistory = false; vm.printAgain(e) },
+        )
+        return
+    }
 
     // System Back inside a folder goes up one level (at the top, AppRoot's handler returns to the Printer tab).
     BackHandler(enabled = printer != null && dir != "/") { vm.up() }
@@ -141,8 +157,6 @@ fun FilesScreen(vm: FilesViewModel = viewModel(), onAddPrinter: () -> Unit = {})
     var printAfterUpload by remember { mutableStateOf(false) }
     var showUploadOptions by remember { mutableStateOf(false) }
     var showFindModels by remember { mutableStateOf(false) }
-
-    LaunchedEffect(vm) { vm.messages.collectLatest { snackbar.showSnackbar(it) } }
 
     val createDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val f = pendingDownload
@@ -170,6 +184,7 @@ fun FilesScreen(vm: FilesViewModel = viewModel(), onAddPrinter: () -> Unit = {})
                     if (dir != "/") IconButton(onClick = vm::up) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.files_up)) }
                 },
                 actions = {
+                    IconButton(onClick = { showHistory = true }) { Icon(Icons.Default.History, stringResource(R.string.history_title)) }
                     IconButton(onClick = { showFindModels = true }) { Icon(Icons.Default.TravelExplore, stringResource(R.string.find_models_title)) }
                     if (printer != null) IconButton(onClick = vm::refresh) { Icon(Icons.Default.Refresh, stringResource(R.string.action_refresh)) }
                 },
@@ -461,7 +476,10 @@ private fun FileRow(
 @Composable
 private fun PrintSheet(req: PrintRequest, state: PrinterState, vm: FilesViewModel) {
     val project = req.project
-    var plate by remember(project) { mutableIntStateOf(project?.plates?.firstOrNull()?.index ?: 1) }
+    // "Print again" preselects the plate printed last time, if the file still has it.
+    var plate by remember(project) {
+        mutableIntStateOf(project?.plates?.firstOrNull { it.index == req.plate }?.index ?: project?.plates?.firstOrNull()?.index ?: 1)
+    }
     val hasAms = state.ams.units.isNotEmpty()
     // Keyed on hasAms too: if the printer's report arrives after the sheet opens, re-suggest.
     var useAms by remember(project, hasAms) { mutableStateOf(hasAms) }
