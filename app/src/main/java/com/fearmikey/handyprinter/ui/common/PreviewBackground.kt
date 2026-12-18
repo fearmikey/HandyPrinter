@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.core.graphics.scale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -51,7 +52,7 @@ object PreviewBackground {
     fun subjectColor(bitmap: Bitmap): Int? {
         val w = SAMPLE_PX
         val h = max(1, SAMPLE_PX * bitmap.height / max(1, bitmap.width))
-        val small = Bitmap.createScaledBitmap(bitmap, w, h, true)
+        val small = bitmap.scale(w, h)
         val px = IntArray(w * h)
         small.getPixels(px, 0, w, 0, 0, w, h)
         if (small !== bitmap) small.recycle()
