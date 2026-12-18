@@ -1,0 +1,11 @@
+• Guided printer setup with a control check
+• Refused commands reported, with a Developer mode hint
+• Pause, light and Stop (asks first) on the print notification
+• Part-ready alert when the bed has cooled
+• Print history and current-job plate preview
+• Plain-language HMS and error explanations
+• Camera zoom and snapshots
+• Zoomable plate previews
+• Temperatures limited per printer model
+• Cancel uploads and downloads
+• Many connection, offline and stability fixes
