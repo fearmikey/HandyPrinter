@@ -1,0 +1,70 @@
+package com.fearmikey.handyprinter
+
+import com.fearmikey.handyprinter.printer.ErrorDescription
+import com.fearmikey.handyprinter.printer.HmsAlert
+import com.fearmikey.handyprinter.printer.HmsText
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** HMS / print error code formatting and the plain-language lookup in [HmsText]. */
+class HmsTextTest {
+    @Test
+    fun attrAndCodeFormatAsTheHmsKey() {
+        assertEquals("HMS_0700_2100_0002_0001", HmsText.hmsKey(0x07002100L, 0x00020001L))
+        assertEquals("HMS_0C00_0300_0003_001B", HmsText.hmsKey(0x0C000300L, 0x0003001BL))
+        // The report sends the words as JSON numbers; values above Int.MAX_VALUE must not go negative.
+        assertEquals("HMS_FFFF_0000_8000_0001", HmsText.hmsKey(0xFFFF0000L, 0x80000001L))
+        assertEquals("0700_2100_0002_0001", HmsAlert(0x07002100L, 0x00020001L).formatted)
+        assertEquals("0300_400C", HmsText.printErrorKey(0x0300400CL))
+    }
+
+    @Test
+    fun amsSlotAlertsNameUnitAndSlotAndShareOneText() {
+        // AMS A slot 1 and AMS B slot 3 ran out: same text, different place.
+        assertEquals(ErrorDescription(R.string.err_runout_ams, amsUnit = 0, amsSlot = 0), HmsText.describeHms(0x07002000L, 0x00020001L))
+        assertEquals(ErrorDescription(R.string.err_runout_ams, amsUnit = 1, amsSlot = 2), HmsText.describeHms(0x07012200L, 0x00020001L))
+        // AMS Lite uses module 0x12.
+        assertEquals(ErrorDescription(R.string.err_ams_slot_empty, amsUnit = 0, amsSlot = 3), HmsText.describeHms(0x12002300L, 0x00020002L))
+        // Unit-level alert (no slot): only the unit.
+        assertEquals(ErrorDescription(R.string.err_ams_motor_overload, amsUnit = 2, amsSlot = null), HmsText.describeHms(0x07020100L, 0x00020002L))
+        assertEquals("C", HmsText.amsLetter(2))
+    }
+
+    @Test
+    fun printerAlertsMapToText() {
+        assertEquals(R.string.err_hotend_fan, HmsText.describeHms(0x03000300L, 0x00010001L)?.textRes)
+        assertEquals(R.string.err_nozzle_clog, HmsText.describeHms(0x03001A00L, 0x00020002L)?.textRes)
+        assertEquals(R.string.err_front_cover, HmsText.describeHms(0x03001200L, 0x00020001L)?.textRes)
+        assertEquals(R.string.err_spaghetti, HmsText.describeHms(0x0C000300L, 0x00030008L)?.textRes)
+        assertEquals(R.string.err_first_layer, HmsText.describeHms(0x0C000300L, 0x00030007L)?.textRes)
+        // Heater faults: every fatal code of the family means the same thing.
+        assertEquals(R.string.err_bed_temp, HmsText.describeHms(0x03000100L, 0x00010006L)?.textRes)
+        assertEquals(R.string.err_nozzle_temp, HmsText.describeHms(0x03000200L, 0x00010003L)?.textRes)
+        // Non-AMS codes carry no slot.
+        assertNull(HmsText.describeHms(0x03000300L, 0x00010001L)?.amsUnit)
+    }
+
+    @Test
+    fun unknownCodesHaveNoText() {
+        assertNull(HmsText.describeHms(0x0C001000L, 0x00020001L)) // the simulator's made-up alert
+        assertNull(HmsText.describeHms(0x03000100L, 0x00030008L)) // same module, other severity
+        assertNull(HmsText.describePrintError(0x0C004001L))
+        assertNull(HmsText.describePrintError(0))
+    }
+
+    @Test
+    fun printErrorsMapToTextAcrossAmsUnits() {
+        assertEquals(R.string.err_cancelled, HmsText.describePrintError(0x0300400CL)?.textRes)
+        assertEquals(R.string.err_runout_spool, HmsText.describePrintError(0x03008004L)?.textRes)
+        assertEquals(R.string.err_nozzle_clog, HmsText.describePrintError(0x03008016L)?.textRes)
+        assertEquals(R.string.err_spaghetti, HmsText.describePrintError(0x0C008002L)?.textRes)
+        assertEquals(R.string.err_door_open, HmsText.describePrintError(0x0300800FL)?.textRes)
+        // 07xx = AMS unit xx (FF = external path), 12xx = AMS Lite: one entry each.
+        assertEquals(R.string.err_runout_ams, HmsText.describePrintError(0x07008011L)?.textRes)
+        assertEquals(R.string.err_runout_ams, HmsText.describePrintError(0x07038011L)?.textRes)
+        assertEquals(R.string.err_ams_feed, HmsText.describePrintError(0x07FF8005L)?.textRes)
+        assertEquals(R.string.err_ams_retract, HmsText.describePrintError(0x12018004L)?.textRes)
+        assertEquals(R.string.err_extrusion, HmsText.describePrintError(0x07028007L)?.textRes)
+    }
+}

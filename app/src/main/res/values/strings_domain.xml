@@ -30,6 +30,49 @@
     <string name="hms_module_camera">Camera / sensors</string>
     <string name="hms_module_ams_lite">AMS Lite</string>
     <string name="hms_module_system">System</string>
+    <!-- AMS unit letter and slot number named by an AMS alert, e.g. "AMS B, slot 3" -->
+    <string name="hms_ams_slot">AMS %1$s, slot %2$d</string>
+    <string name="hms_ams_unit">AMS %1$s</string>
+    <!-- %1$s: where (e.g. "AMS A, slot 2"), %2$s: the description -->
+    <string name="hms_where_text">%1$s: %2$s</string>
+
+    <!-- Plain-language meaning of common HMS / print error codes (printer/HmsText.kt). Own wording. -->
+    <string name="err_cancelled">The print was cancelled: Stop was pressed on the printer or in an app.</string>
+    <string name="err_paused_user">Paused from the printer or an app. Resume when you\'re ready.</string>
+    <string name="err_paused_unknown">The printer paused the job without a reason. Check the print, then resume.</string>
+    <string name="err_runout_spool">The spool ran out of filament. Load a new spool, then resume.</string>
+    <string name="err_runout_ams">Out of filament. Put a new spool in the same AMS slot, then resume.</string>
+    <string name="err_ams_slot_empty">No filament in this slot. Insert a spool.</string>
+    <string name="err_ams_feed">The AMS couldn\'t push filament to the toolhead. Cut the filament end straight, and check that the spool turns freely and the tubes are seated.</string>
+    <string name="err_ams_retract">The filament couldn\'t be pulled back out of the toolhead. The spool may be stuck, or the filament may have snapped inside the extruder.</string>
+    <string name="err_ams_motor_overload">The AMS feed motor is straining. The spool may be tangled or stuck.</string>
+    <string name="err_filament_broken">The filament may have snapped somewhere in the feed path. Check the tubes and the extruder.</string>
+    <string name="err_purge_timeout">Flushing out the old filament took too long. The filament may be stuck or the nozzle clogged.</string>
+    <string name="err_cutter">The filament cutter didn\'t work. Check that the cutter lever moves freely.</string>
+    <string name="err_extrusion">Filament isn\'t coming out of the nozzle as it should. The nozzle may be clogged or the extruder gear slipping.</string>
+    <string name="err_nozzle_clog">The nozzle looks clogged. Clear it before printing again.</string>
+    <string name="err_nozzle_blob">Filament has built up around the nozzle, or the build plate isn\'t sitting flat.</string>
+    <string name="err_spaghetti">The camera saw what looks like a failed, stringy print. Check the print before continuing.</string>
+    <string name="err_first_layer">The first layer may have flaws. Check it before letting the print go on.</string>
+    <string name="err_waste_pileup">Purged filament is piling up at the waste chute. Clear it so the toolhead doesn\'t hit it.</string>
+    <string name="err_nozzle_temp">The nozzle temperature is out of range. The heater or its temperature sensor may be faulty or loose.</string>
+    <string name="err_bed_temp">The heatbed temperature is out of range. The heater or its temperature sensor may be faulty or loose.</string>
+    <string name="err_hotend_fan">The hotend cooling fan is slow or stopped. Check it for debris and that its cable is plugged in.</string>
+    <string name="err_part_fan">The part cooling fan is slow or stopped. Check it for debris and that its cable is plugged in.</string>
+    <string name="err_front_cover">The toolhead\'s front cover came off. Clip it back on and check the print.</string>
+    <string name="err_door_open">The door was opened, so the printer paused the job.</string>
+    <string name="err_homing">An axis couldn\'t find its home position. Check that nothing blocks the toolhead or the bed.</string>
+    <string name="err_bed_leveling">Bed leveling failed. Clean the plate and the nozzle tip, then try again.</string>
+    <string name="err_belt_loose">This axis vibrates at an unusually low frequency. A belt may be loose.</string>
+    <string name="err_layer_shift">The motors skipped steps and the printer recovered. Check the print for a shifted layer.</string>
+    <string name="err_power_loss">The printer lost power during a job. If the part is still stuck to the plate, you can try to resume.</string>
+    <string name="err_part_loose">A part may have come loose from the plate, or the extruder isn\'t extruding properly.</string>
+    <string name="err_plate_mismatch">The build plate on the printer isn\'t the one the file was sliced for.</string>
+    <string name="err_file_missing">The print file can\'t be read anymore. Was the storage card removed?</string>
+    <string name="err_file_unreadable">The printer couldn\'t read the print file. Send it again.</string>
+    <string name="err_busy">The printer is busy with another print. Send the job again when it\'s done.</string>
+    <string name="err_no_storage">The printer needs a storage card for this. Insert one and send the job again.</string>
+    <string name="err_storage_full">The printer\'s storage card is full. Free some space and send the job again.</string>
 
     <string name="camera_mode_auto">Automatic</string>
     <string name="camera_mode_rtsps">RTSP over TLS (X1 / H2 series)</string>

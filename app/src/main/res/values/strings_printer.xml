@@ -143,7 +143,8 @@
     <string name="print_chamber_light">Chamber light</string>
 
     <!-- Control tab -->
-    <string name="control_busy_hint">Motion controls are disabled while a print is running.</string>
+    <string name="control_busy_hint">Motion controls are disabled while a print is running. Pause the print to extrude, retract or change temperatures.</string>
+    <string name="control_paused_hint">Paused: you can extrude, retract and change the nozzle and bed temperatures, e.g. to swap filament. Moving and homing stay locked so the print lines up again when it resumes.</string>
     <string name="control_axes">Axes</string>
     <string name="control_step_mm">%1$d mm</string>
     <string name="control_home_all">Home all axes</string>
@@ -153,6 +154,9 @@
     <string name="control_extruder_hint">Nozzle %1$d °C. Extruding needs at least 170 °C.</string>
     <string name="control_retract_10">Retract 10 mm</string>
     <string name="control_extrude_10">Extrude 10 mm</string>
+    <!-- Buttons in the Extruder card; %1$d: current target °C (0 = off) -->
+    <string name="control_set_nozzle">Nozzle → %1$d °C</string>
+    <string name="control_set_bed">Bed → %1$d °C</string>
     <string name="control_camera_recording">Camera &amp; recording</string>
     <string name="control_timelapse">Timelapse</string>
     <string name="control_record_storage">Record to storage</string>
@@ -227,6 +231,11 @@
     <string name="camera_paused">Live view paused</string>
     <string name="camera_toggle_live">Toggle live view</string>
     <string name="camera_fullscreen">Full screen</string>
+    <string name="camera_snapshot">Save snapshot</string>
+    <string name="camera_snapshot_saved">Saved to Pictures</string>
+    <string name="camera_snapshot_failed">Couldn\'t save the snapshot</string>
+    <string name="camera_snapshot_no_frame">No camera picture to save yet</string>
+    <string name="camera_snapshot_open">Open</string>
     <string name="camera_unavailable">Camera unavailable</string>
     <string name="camera_printer">Printer camera</string>
     <string name="camera_connecting">Connecting to camera…</string>
