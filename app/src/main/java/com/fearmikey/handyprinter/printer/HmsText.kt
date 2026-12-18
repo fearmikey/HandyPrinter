@@ -111,6 +111,9 @@ object HmsText {
         put("HMS_0700_2000_0002_0010", R.string.err_ams_feed)
         put("HMS_0700_2000_0002_0011", R.string.err_ams_retract)
         put("HMS_0700_7000_0002_0007", R.string.err_runout_ams)
+        // Authorization control refused an unsigned LAN command (HmsAlert.isCommandRejected);
+        // the app reports the refusal itself, and the monitor doesn't notify it.
+        put("HMS_0500_0500_0001_0007", R.string.err_command_rejected)
     }
 
     /** Families where every code with this prefix means the same thing (heater/sensor faults). */

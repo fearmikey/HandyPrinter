@@ -61,7 +61,8 @@ class PrintEventTracker(private val userActionWindowMs: Long = USER_ACTION_WINDO
                 else -> Unit
             }
         }
-        val newSerious = s.hms.filter { it.severityLevel in 1..2 } - p.hms.toSet()
+        // The authorization alert follows a user action in the app, which already explains it.
+        val newSerious = s.hms.filter { it.severityLevel in 1..2 && !it.isCommandRejected } - p.hms.toSet()
         if (newSerious.isNotEmpty()) events += PrintEvent.Hms(newSerious)
         return events
     }

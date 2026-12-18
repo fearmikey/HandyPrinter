@@ -2,7 +2,6 @@ package com.fearmikey.handyprinter.ui.printer
 
 import androidx.compose.animation.core.animateFloatAsState
 import android.graphics.Bitmap
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -72,9 +71,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,6 +85,7 @@ import com.fearmikey.handyprinter.printer.SpeedLevel
 import com.fearmikey.handyprinter.ui.common.formatMinutes
 import com.fearmikey.handyprinter.ui.common.ConfirmDialog
 import com.fearmikey.handyprinter.ui.common.IconBadge
+import com.fearmikey.handyprinter.ui.common.PlatePreview
 import com.fearmikey.handyprinter.ui.common.SectionCard
 import com.fearmikey.handyprinter.ui.common.StatusChip
 import com.fearmikey.handyprinter.ui.common.ValueDialog
@@ -215,14 +213,12 @@ private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean, s
                 }
             }
             // The running plate's preview from the job's .3mf (P1 printers send no picture over MQTT).
+            // Filament-tinted background; tap for the full-screen zoom viewer.
             thumbnail?.let {
                 Spacer(Modifier.width(12.dp))
-                Image(
-                    it.asImageBitmap(),
-                    stringResource(R.string.print_job_preview),
-                    Modifier.size(72.dp).clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentScale = ContentScale.Fit,
+                PlatePreview(
+                    it, 72.dp, MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainerHigh,
+                    Modifier.width(72.dp), contentDescription = stringResource(R.string.print_job_preview), zoomBadge = false,
                 )
             }
         }
@@ -371,11 +367,14 @@ private fun AlertsCard(s: PrinterState, showPrintError: Boolean) {
                 )
                 HmsText.describe(it)?.let { d -> AlertDescription(d) }
             }
-            Text(
-                stringResource(R.string.print_alerts_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-            )
+            // Only when a code isn't fully explained here: the authorization alert has its own steps.
+            if ((showPrintError && s.printErrorFormatted != null) || s.hms.any { !it.isCommandRejected }) {
+                Text(
+                    stringResource(R.string.print_alerts_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
         }
     }
 }
@@ -447,7 +446,8 @@ private fun TemperatureCard(vm: PrinterViewModel, s: PrinterState, cfg: PrinterC
                 AssistChip(
                     onClick = { vm.preheat(p) },
                     enabled = idle && connected,
-                    label = { Text(stringResource(R.string.print_preset_chip, p.name, p.nozzle, p.bed)) },
+                    // Capped to the model's limits, as sent (PrinterViewModel.preheat).
+                    label = { Text(stringResource(R.string.print_preset_chip, p.name, p.nozzle.coerceAtMost(cfg.model.maxNozzle), p.bed.coerceAtMost(cfg.model.maxBed))) },
                     leadingIcon = { Icon(Icons.Default.LocalFireDepartment, null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )
             }
@@ -461,9 +461,10 @@ private fun TemperatureCard(vm: PrinterViewModel, s: PrinterState, cfg: PrinterC
         }
     }
     when (editing) {
-        TempTarget.NOZZLE -> ValueDialog(stringResource(R.string.print_nozzle_target), s.nozzleTarget.toInt(), 0..300, 5, "°C",
+        // Ranges follow the model's limits; presets above them are capped in the chips and when sent.
+        TempTarget.NOZZLE -> ValueDialog(stringResource(R.string.print_nozzle_target), s.nozzleTarget.toInt(), 0..cfg.model.maxNozzle, 5, "°C",
             vm::setNozzle, presets = presets.map { it.name to it.nozzle }, onDismiss = { editing = null })
-        TempTarget.BED -> ValueDialog(stringResource(R.string.print_bed_target), s.bedTarget.toInt(), 0..120, 5, "°C",
+        TempTarget.BED -> ValueDialog(stringResource(R.string.print_bed_target), s.bedTarget.toInt(), 0..cfg.model.maxBed, 5, "°C",
             vm::setBed, presets = presets.map { it.name to it.bed }, onDismiss = { editing = null })
         TempTarget.CHAMBER -> ValueDialog(stringResource(R.string.print_chamber_target), (s.chamberTarget ?: 0f).toInt(), 0..65, 5, "°C",
             vm::setChamber) { editing = null }

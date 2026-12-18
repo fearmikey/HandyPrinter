@@ -89,6 +89,10 @@
     <string name="printer_msg_timelapse_off">Timelapse off</string>
     <string name="printer_msg_recording_on">Recording on</string>
     <string name="printer_msg_recording_off">Recording off</string>
+    <string name="printer_msg_rejected">The printer refused the command</string>
+    <!-- %1$s: reason text reported by the printer -->
+    <string name="printer_msg_rejected_reason">The printer refused the command: %1$s</string>
+    <string name="printer_msg_rejected_dev_mode">The printer refused the command. Turn on LAN Only mode and Developer mode on the printer to control it from Handy Printer.</string>
 
     <!-- Print tab -->
     <string name="print_job">Print job</string>

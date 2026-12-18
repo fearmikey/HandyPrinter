@@ -1,7 +1,6 @@
 package com.fearmikey.handyprinter.ui.history
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,8 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +52,7 @@ import com.fearmikey.handyprinter.data.history.JobResult
 import com.fearmikey.handyprinter.ui.common.ConfirmDialog
 import com.fearmikey.handyprinter.ui.common.EmptyState
 import com.fearmikey.handyprinter.ui.common.IconBadge
+import com.fearmikey.handyprinter.ui.common.PlatePreview
 import com.fearmikey.handyprinter.ui.common.StatusChip
 import com.fearmikey.handyprinter.ui.common.formatMinutes
 import com.fearmikey.handyprinter.ui.theme.StatusColors
@@ -125,10 +123,9 @@ private fun HistoryRow(e: HistoryEntry, vm: HistoryViewModel, onPrintAgain: () -
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val t = thumb
                 if (t != null) {
-                    Image(
-                        t.asImageBitmap(), stringResource(R.string.print_job_preview),
-                        Modifier.size(56.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentScale = ContentScale.Fit,
+                    PlatePreview(
+                        t, 56.dp, MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainerHigh,
+                        Modifier.width(56.dp), contentDescription = stringResource(R.string.print_job_preview), zoomBadge = false,
                     )
                 } else {
                     IconBadge(Icons.Default.ViewInAr, size = 56.dp)
