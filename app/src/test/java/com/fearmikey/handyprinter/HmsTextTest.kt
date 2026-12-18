@@ -46,6 +46,12 @@ class HmsTextTest {
     }
 
     @Test
+    fun authorizationAlertIsExplained() {
+        // One source for the explanation: the alerts card shows it like any other code.
+        assertEquals(R.string.err_command_rejected, HmsText.describeHms(0x05000500L, 0x00010007L)?.textRes)
+    }
+
+    @Test
     fun unknownCodesHaveNoText() {
         assertNull(HmsText.describeHms(0x0C001000L, 0x00020001L)) // the simulator's made-up alert
         assertNull(HmsText.describeHms(0x03000100L, 0x00030008L)) // same module, other severity
