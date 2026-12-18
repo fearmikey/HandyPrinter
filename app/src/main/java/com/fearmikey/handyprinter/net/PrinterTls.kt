@@ -59,8 +59,9 @@ class PinnedTrustManager(private val pinnedFingerprint: String?) : X509TrustMana
 }
 
 /**
- * One TLS context per printer. MQTT, FTPS and the camera share it so that the FTPS data channel can
- * resume the control channel's TLS session (the printer's FTP server requires session reuse).
+ * One TLS context per connection (MQTT session, FTPS session, camera stream). Within an FTPS
+ * session the control and data channels share it, so the data channels can resume the control
+ * channel's TLS session (the printer's FTP server may require session reuse).
  */
 class PrinterTls(pinnedFingerprint: String?) {
     val trustManager = PinnedTrustManager(pinnedFingerprint)
@@ -101,6 +102,20 @@ class PrinterTls(pinnedFingerprint: String?) {
             s.enabledProtocols = arrayOf("TLSv1.2")
         }
         return s
+    }
+
+    /**
+     * Wraps an already connected socket through an [javax.net.ssl.SSLEngine] keyed on
+     * [host]:[sessionPort], so it resumes the session of an earlier connection to that host/port
+     * (FTPS data channels). See [EngineTlsChannel] for why [wrap] can't do this on Android.
+     */
+    fun wrapResuming(plain: Socket, host: String, sessionPort: Int, tls12Only: Boolean = false): EngineTlsChannel {
+        val engine = context.createSSLEngine(host, sessionPort)
+        engine.useClientMode = true
+        if (tls12Only && engine.supportedProtocols.contains("TLSv1.2")) {
+            engine.enabledProtocols = arrayOf("TLSv1.2")
+        }
+        return EngineTlsChannel(plain, engine)
     }
 }
 

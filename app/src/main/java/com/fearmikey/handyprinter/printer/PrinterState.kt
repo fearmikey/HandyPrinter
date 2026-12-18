@@ -79,24 +79,29 @@ data class HmsAlert(val attr: Long, val code: Long) {
             (attr shr 16) and 0xFFFF, attr and 0xFFFF, (code shr 16) and 0xFFFF, code and 0xFFFF,
         )
 
-    val severity: String
-        get() = when ((code shr 16).toInt()) {
-            1 -> "Fatal"
-            2 -> "Serious"
-            3 -> "Common"
-            4 -> "Info"
-            else -> "Notice"
+    /** 1 = fatal, 2 = serious, 3 = common, 4 = info. */
+    val severityLevel: Int get() = (code shr 16).toInt()
+
+    @get:StringRes
+    val severityRes: Int
+        get() = when (severityLevel) {
+            1 -> R.string.hms_severity_fatal
+            2 -> R.string.hms_severity_serious
+            3 -> R.string.hms_severity_common
+            4 -> R.string.hms_severity_info
+            else -> R.string.hms_severity_notice
         }
 
-    val module: String
+    @get:StringRes
+    val moduleRes: Int
         get() = when (((attr shr 24) and 0xFF).toInt()) {
-            0x03 -> "Motion controller"
-            0x05 -> "Mainboard"
-            0x07 -> "AMS"
-            0x08 -> "Toolhead"
-            0x0C -> "Camera / sensors"
-            0x12 -> "AMS Lite"
-            else -> "System"
+            0x03 -> R.string.hms_module_motion
+            0x05 -> R.string.hms_module_mainboard
+            0x07 -> R.string.hms_module_ams
+            0x08 -> R.string.hms_module_toolhead
+            0x0C -> R.string.hms_module_camera
+            0x12 -> R.string.hms_module_ams_lite
+            else -> R.string.hms_module_system
         }
 }
 
@@ -138,7 +143,14 @@ data class PrinterState(
     val firmware: String = "",
     val reportedModel: String = "",
     val hasReport: Boolean = false,
+    /**
+     * Identifies the current job across reports: `subtask_id`, else `gcode_start_time`, else the
+     * task name (P1 firmware sends "0" ids for LAN prints). Used to de-duplicate notifications.
+     */
+    val jobKey: String = "",
 ) {
+    /** The printer reported the "cancelled by user" print error (what P1/X1 send after Stop). */
+    val isUserCancel: Boolean get() = printError == PRINT_ERROR_CANCELLED
     /** Label of the current print stage, or null for unknown ids. */
     @get:StringRes
     val stageLabelRes: Int? get() = STAGES[stageId]
@@ -147,6 +159,9 @@ data class PrinterState(
         else "%04X_%04X".format((printError shr 16) and 0xFFFF, printError and 0xFFFF)
 
     companion object {
+        /** `print_error` 0x0300400C: "the task was cancelled". */
+        const val PRINT_ERROR_CANCELLED = 0x0300400CL
+
         /** Stage id (`stg_cur`) to label; 12 and 18 are both micro lidar calibration. */
         val STAGES: Map<Int, Int> = mapOf(
             0 to R.string.stage_0,

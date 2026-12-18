@@ -15,6 +15,20 @@
     <string name="speed_sport">Sport</string>
     <string name="speed_ludicrous">Ludicrous</string>
 
+    <!-- HMS alert severity and module (shown with the HMS code) -->
+    <string name="hms_severity_fatal">Fatal</string>
+    <string name="hms_severity_serious">Serious</string>
+    <string name="hms_severity_common">Common</string>
+    <string name="hms_severity_info">Info</string>
+    <string name="hms_severity_notice">Notice</string>
+    <string name="hms_module_motion">Motion controller</string>
+    <string name="hms_module_mainboard">Mainboard</string>
+    <string name="hms_module_ams">AMS</string>
+    <string name="hms_module_toolhead">Toolhead</string>
+    <string name="hms_module_camera">Camera / sensors</string>
+    <string name="hms_module_ams_lite">AMS Lite</string>
+    <string name="hms_module_system">System</string>
+
     <string name="camera_mode_auto">Automatic</string>
     <string name="camera_mode_rtsps">RTSP over TLS (X1 / H2 series)</string>
     <string name="camera_mode_jpeg">JPEG stream (P1 / A1 series)</string>

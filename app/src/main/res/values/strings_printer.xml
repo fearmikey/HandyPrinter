@@ -25,13 +25,23 @@
     <string name="printer_banner_cert_text">The printer presented a different TLS certificate than the one pinned on first connection (expected after a factory reset or mainboard swap). New fingerprint:\n%1$s</string>
     <string name="printer_banner_trust_cert">Trust new certificate</string>
     <!-- Connection / login errors (setup probe and status banner). No trailing period: printer_banner_auth_text adds one. -->
-    <string name="conn_error_wrong_code">Wrong access code</string>
-    <string name="conn_error_not_authorized">Not authorized (is LAN Only mode / Developer mode enabled on the printer?)</string>
+    <string name="conn_error_wrong_code">Wrong access code (check the code on the printer screen, and that LAN Only mode / Developer mode is on)</string>
+    <string name="conn_error_not_authorized">Access code rejected, or LAN Only mode / Developer mode is off on the printer</string>
     <!-- %1$d: MQTT CONNACK return code -->
     <string name="conn_error_refused">The printer refused the connection (code %1$d)</string>
     <!-- %1$s: host, %2$d: port -->
     <string name="conn_error_no_answer">No answer from %1$s on port %2$d. Is the printer on and on the same network?</string>
     <string name="conn_error_unknown_host">Unknown host %1$s</string>
+    <!-- %1$s: host, %2$d: port -->
+    <string name="conn_error_connection_refused">%1$s refused the connection on port %2$d. Is the printer on, in LAN Only mode, and is the IP address right?</string>
+    <string name="conn_error_closed">The printer closed the connection</string>
+    <string name="conn_error_tls">Secure connection to the printer failed</string>
+    <string name="conn_error_cert_changed">The printer\'s certificate changed. Review it on the Printer tab</string>
+    <string name="conn_error_no_reports">Connected, but the printer sends no status</string>
+    <!-- %1$s: serial number entered for the printer -->
+    <string name="conn_error_subscribe_rejected">The printer rejected serial number %1$s. Check the serial in the printer settings, or leave it empty to read it from the printer</string>
+    <string name="conn_error_packet_too_large">The printer sent an invalid message</string>
+    <string name="conn_error_ftp_login">Storage login rejected: check the access code</string>
     <!-- %1$s: technical error text from the system, not translated -->
     <string name="conn_error_other">%1$s</string>
     <string name="printer_empty_title">No printer yet</string>

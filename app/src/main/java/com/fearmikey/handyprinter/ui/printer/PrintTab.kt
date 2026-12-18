@@ -243,7 +243,7 @@ private fun AlertsCard(s: PrinterState) {
             }
             s.hms.forEach {
                 Text(
-                    stringResource(R.string.print_hms_line, it.severity, it.module, it.formatted),
+                    stringResource(R.string.print_hms_line, stringResource(it.severityRes), stringResource(it.moduleRes), it.formatted),
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodyMedium,
                 )
