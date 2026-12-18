@@ -58,11 +58,14 @@ import com.fearmikey.handyprinter.ui.common.SectionCard
 @Composable
 fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
     val s by vm.state.collectAsState()
-    val busy = s.gcodeState.isActive
+    val connected by vm.connected.collectAsState()
+    // Motion and G-code are locked while printing, and while the printer can't be reached.
+    val busy = s.gcodeState.isActive || !connected
     var step by remember { mutableFloatStateOf(10f) }
     var showCalibration by remember { mutableStateOf(false) }
 
-    if (busy) {
+    if (!connected) OfflineNotice()
+    if (s.gcodeState.isActive) {
         Text(
             stringResource(R.string.control_busy_hint),
             style = MaterialTheme.typography.bodyMedium,
@@ -131,8 +134,8 @@ fun ControlTab(vm: PrinterViewModel, cfg: PrinterConfig) {
     }
 
     SectionCard(stringResource(R.string.control_camera_recording), icon = Icons.Default.Videocam) {
-        SwitchRow(stringResource(R.string.control_timelapse), s.timelapse == true, enabled = s.timelapse != null, vm::setTimelapse)
-        SwitchRow(stringResource(R.string.control_record_storage), s.recording == true, enabled = s.recording != null, vm::setRecording)
+        SwitchRow(stringResource(R.string.control_timelapse), s.timelapse == true, enabled = connected && s.timelapse != null, vm::setTimelapse)
+        SwitchRow(stringResource(R.string.control_record_storage), s.recording == true, enabled = connected && s.recording != null, vm::setRecording)
         if (s.timelapse == null || s.recording == null) {
             Text(
                 stringResource(R.string.control_greyed_hint),

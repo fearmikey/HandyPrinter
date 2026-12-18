@@ -67,9 +67,11 @@ import com.fearmikey.handyprinter.ui.theme.StatusColors
 @Composable
 fun FilamentTab(vm: PrinterViewModel) {
     val s by vm.state.collectAsState()
+    val connected by vm.connected.collectAsState()
     var selectedTray by remember { mutableStateOf<Tray?>(null) }
     var editTray by remember { mutableStateOf<Tray?>(null) }
 
+    if (!connected) OfflineNotice()
     if (s.ams.units.isEmpty()) {
         SectionCard("AMS", icon = Icons.Default.Inventory2) {
             Text(
@@ -106,7 +108,7 @@ fun FilamentTab(vm: PrinterViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = { editTray = external }, contentPadding = PaddingValues(0.dp)) {
+                TextButton(onClick = { editTray = external }, enabled = connected, contentPadding = PaddingValues(0.dp)) {
                     Icon(Icons.Default.Edit, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.filament_edit))
@@ -117,7 +119,7 @@ fun FilamentTab(vm: PrinterViewModel) {
 
     OutlinedButton(
         onClick = vm::unload,
-        enabled = !s.gcodeState.isActive,
+        enabled = !s.gcodeState.isActive && connected,
         modifier = Modifier.fillMaxWidth().height(48.dp),
     ) {
         Icon(Icons.Default.Eject, null)
@@ -136,13 +138,14 @@ fun FilamentTab(vm: PrinterViewModel) {
         TrayDialog(
             tray = tray,
             state = s,
+            connected = connected,
             onLoad = { vm.load(tray) },
             onEdit = { editTray = tray },
             onDismiss = { selectedTray = null },
         )
     }
     editTray?.let { tray ->
-        FilamentEditDialog(tray, onSave = { type, color, min, max -> vm.setFilament(tray, type, color, min, max) }) {
+        FilamentEditDialog(tray, onSave = { type, color -> vm.setFilament(tray, type, color) }) {
             editTray = null
         }
     }
@@ -308,7 +311,7 @@ private fun RemainBar(tray: Tray, modifier: Modifier) {
 }
 
 @Composable
-private fun TrayDialog(tray: Tray, state: PrinterState, onLoad: () -> Unit, onEdit: () -> Unit, onDismiss: () -> Unit) {
+private fun TrayDialog(tray: Tray, state: PrinterState, connected: Boolean, onLoad: () -> Unit, onEdit: () -> Unit, onDismiss: () -> Unit) {
     val name = if (tray.amsId == Tray.EXTERNAL_AMS_ID) {
         stringResource(R.string.filament_external_spool)
     } else {
@@ -343,14 +346,14 @@ private fun TrayDialog(tray: Tray, state: PrinterState, onLoad: () -> Unit, onEd
             }
         },
         confirmButton = {
-            Button(onClick = { onLoad(); onDismiss() }, enabled = !state.gcodeState.isActive && !tray.isEmpty && !loaded) {
+            Button(onClick = { onLoad(); onDismiss() }, enabled = connected && !state.gcodeState.isActive && !tray.isEmpty && !loaded) {
                 Icon(Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.filament_load))
             }
         },
         dismissButton = {
-            TextButton(onClick = { onEdit(); onDismiss() }) { Text(stringResource(R.string.filament_edit)) }
+            TextButton(onClick = { onEdit(); onDismiss() }, enabled = connected) { Text(stringResource(R.string.filament_edit)) }
         },
     )
 }
@@ -374,7 +377,7 @@ private val swatches = listOf(
 )
 
 @Composable
-private fun FilamentEditDialog(tray: Tray, onSave: (String, String, Int, Int) -> Unit, onDismiss: () -> Unit) {
+private fun FilamentEditDialog(tray: Tray, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
     var type by remember { mutableStateOf(tray.type.ifBlank { "PLA" }) }
     var color by remember { mutableStateOf(tray.color.takeIf { it != "00000000" } ?: "FFFFFFFF") }
     AlertDialog(
@@ -385,12 +388,12 @@ private fun FilamentEditDialog(tray: Tray, onSave: (String, String, Int, Int) ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.filament_material), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilamentPresets.all.forEach { p ->
-                        val selected = type == p.type
+                    FilamentPresets.choicesFor(tray.type).forEach { t ->
+                        val selected = type.equals(t, true)
                         FilterChip(
                             selected = selected,
-                            onClick = { type = p.type },
-                            label = { Text(p.type) },
+                            onClick = { type = t },
+                            label = { Text(t) },
                             leadingIcon = if (selected) {
                                 { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
                             } else null,
@@ -430,8 +433,7 @@ private fun FilamentEditDialog(tray: Tray, onSave: (String, String, Int, Int) ->
         },
         confirmButton = {
             TextButton(onClick = {
-                val p = FilamentPresets.all.first { it.type == type }
-                onSave(type, color, p.min, p.max)
+                onSave(type, color)
                 onDismiss()
             }) { Text(stringResource(R.string.action_save)) }
         },

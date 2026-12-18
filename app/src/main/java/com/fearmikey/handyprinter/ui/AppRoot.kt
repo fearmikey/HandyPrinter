@@ -3,6 +3,7 @@ package com.fearmikey.handyprinter.ui
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -35,7 +36,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -58,7 +62,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import com.fearmikey.handyprinter.R
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fearmikey.handyprinter.appContainer
 import com.fearmikey.handyprinter.ui.files.FilesScreen
 import com.fearmikey.handyprinter.ui.files.FilesViewModel
 import com.fearmikey.handyprinter.ui.printer.PrinterScreen
@@ -84,8 +91,9 @@ fun AppRoot(
     var tab by rememberSaveable { mutableStateOf(Tab.PRINTER) }
     var route by rememberSaveable { mutableStateOf<String?>(null) }
     val incoming by sendVm.files.collectAsState()
+    val printers by LocalContext.current.appContainer.store.printers.collectAsState()
 
-    LocalNetworkPermission()
+    val localNetworkMissing = rememberRuntimePermissions(hasPrinters = printers.isNotEmpty())
 
     LaunchedEffect(sendVm) {
         sendVm.uploaded.collect { u ->
@@ -109,7 +117,7 @@ fun AppRoot(
         label = "route",
     ) { s ->
         when {
-            s == MAIN -> MainTabs(tab, { tab = it }, filesVm, openAdd, openEdit)
+            s == MAIN -> MainTabs(tab, { tab = it }, filesVm, openAdd, openEdit, localNetworkMissing)
             s == SEND -> {
                 BackHandler { sendVm.dismiss() }
                 SendToPrinterScreen(sendVm, onAddPrinter = openAdd)
@@ -132,6 +140,7 @@ private fun MainTabs(
     filesVm: FilesViewModel,
     openAdd: () -> Unit,
     openEdit: (String) -> Unit,
+    localNetworkMissing: Boolean,
 ) {
     val icon = @Composable { t: Tab ->
         Icon(
@@ -143,11 +152,31 @@ private fun MainTabs(
             null,
         )
     }
-    val content = @Composable {
+    // System Back on Files / Settings returns to the Printer tab before it leaves the app.
+    // (FilesScreen registers its own handler later, so inside a folder Back goes up first.)
+    BackHandler(enabled = tab != Tab.PRINTER) { onTab(Tab.PRINTER) }
+    // "Edit presets" on the Print tab opens Settings scrolled to the presets.
+    var showPresets by rememberSaveable { mutableStateOf(false) }
+    // Not now hides the hint for the rest of this run; it comes back on the next launch while the
+    // permission is still missing (without it no printer can be reached).
+    var hintDismissed by rememberSaveable { mutableStateOf(false) }
+    val tabContent = @Composable {
         when (tab) {
-            Tab.PRINTER -> PrinterScreen(onAddPrinter = openAdd, onEditPrinter = openEdit, onOpenSettings = { onTab(Tab.SETTINGS) })
+            Tab.PRINTER -> PrinterScreen(
+                onAddPrinter = openAdd, onEditPrinter = openEdit,
+                onOpenSettings = { showPresets = true; onTab(Tab.SETTINGS) },
+            )
             Tab.FILES -> FilesScreen(filesVm, onAddPrinter = openAdd)
-            Tab.SETTINGS -> SettingsScreen(onAddPrinter = openAdd, onEditPrinter = openEdit)
+            Tab.SETTINGS -> SettingsScreen(
+                onAddPrinter = openAdd, onEditPrinter = openEdit,
+                scrollToPresets = showPresets, onScrolledToPresets = { showPresets = false },
+            )
+        }
+    }
+    val content = @Composable {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) { tabContent() }
+            if (localNetworkMissing && !hintDismissed) LocalNetworkHint(onDismiss = { hintDismissed = true })
         }
     }
 
@@ -197,48 +226,61 @@ private fun MainTabs(
     }
 }
 
+/** Permissions already requested in this process: rotation or a theme change must not ask again. */
+private val requestedThisRun = mutableSetOf<String>()
+
 /**
- * Android 17 gates LAN traffic behind ACCESS_LOCAL_NETWORK (and notifications behind
- * POST_NOTIFICATIONS since 13). Ask once at start; explain and link to settings if denied.
+ * Android 17 gates LAN traffic behind ACCESS_LOCAL_NETWORK (asked at start), Android 13+
+ * notifications behind POST_NOTIFICATIONS (asked once the first printer exists, so the prompt has a
+ * context). Each is requested at most once per run. Returns true while local network access is
+ * missing, re-checked on every resume (the user may grant it in system settings).
  */
 @Composable
-private fun LocalNetworkPermission() {
+private fun rememberRuntimePermissions(hasPrinters: Boolean): Boolean {
     val context = LocalContext.current
-    val wanted = remember {
-        buildList {
-            if (Build.VERSION.SDK_INT >= 37) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+    fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+    val localNetwork = if (Build.VERSION.SDK_INT >= 37) Manifest.permission.ACCESS_LOCAL_NETWORK else null
+    // Hint only after the system prompt had its turn this run, so it never sits under the prompt.
+    fun hintNeeded() = localNetwork != null && localNetwork in requestedThisRun && !granted(localNetwork)
+    var missing by remember { mutableStateOf(hintNeeded()) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        missing = hintNeeded()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { missing = hintNeeded() }
+    LaunchedEffect(hasPrinters) {
+        val wanted = buildList {
+            localNetwork?.let { add(it) }
+            if (Build.VERSION.SDK_INT >= 33 && hasPrinters) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val ask = wanted.filter { !granted(it) && it !in requestedThisRun }
+        if (ask.isNotEmpty()) {
+            requestedThisRun += ask
+            launcher.launch(ask.toTypedArray())
         }
     }
-    var showRationale by remember { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (Build.VERSION.SDK_INT >= 37 && result[Manifest.permission.ACCESS_LOCAL_NETWORK] == false) showRationale = true
-    }
-    LaunchedEffect(Unit) {
-        val missing = wanted.filter {
-            ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isNotEmpty()) launcher.launch(missing.toTypedArray())
-    }
-    if (showRationale) {
-        AlertDialog(
-            onDismissRequest = { showRationale = false },
-            title = { Text(stringResource(R.string.permission_local_network_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.permission_local_network_body))
-                }
-            },
-            confirmButton = {
+    return missing
+}
+
+/**
+ * Non-blocking hint while local network access is denied: after two denials Android stops
+ * showing its prompt, and a dialog on every launch would only nag.
+ */
+@Composable
+private fun LocalNetworkHint(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp)) {
+            Text(stringResource(R.string.permission_local_network_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.permission_local_network_body), style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.permission_not_now)) }
                 TextButton(onClick = {
-                    showRationale = false
                     context.startActivity(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                 }) { Text(stringResource(R.string.permission_open_settings)) }
-            },
-            dismissButton = { TextButton(onClick = { showRationale = false }) { Text(stringResource(R.string.permission_not_now)) } },
-        )
+            }
+        }
     }
 }

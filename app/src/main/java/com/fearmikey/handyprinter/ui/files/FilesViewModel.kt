@@ -2,6 +2,7 @@ package com.fearmikey.handyprinter.ui.files
 
 import android.app.Application
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
@@ -16,10 +17,13 @@ import com.fearmikey.handyprinter.net.RemoteFile
 import com.fearmikey.handyprinter.printer.PrinterCommands
 import com.fearmikey.handyprinter.printer.PrinterState
 import com.fearmikey.handyprinter.printer.Tray
+import com.fearmikey.handyprinter.ui.send.SendFileViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -38,6 +42,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 data class Transfer(val label: String, val bytes: Long, val total: Long)
+
+/** An upload waiting for the user to confirm that it may replace a file of the same name. */
+data class PendingUpload(val source: Uri, val dir: String, val name: String, val size: Long, val printAfter: Boolean)
 
 data class PrintRequest(
     val file: RemoteFile,
@@ -80,6 +87,13 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _printRequest = MutableStateFlow<PrintRequest?>(null)
     val printRequest: StateFlow<PrintRequest?> = _printRequest.asStateFlow()
+
+    private val _overwrite = MutableStateFlow<PendingUpload?>(null)
+    val overwrite: StateFlow<PendingUpload?> = _overwrite.asStateFlow()
+
+    // The running upload/download (cancellable from the transfer card) and the print sheet's .3mf read.
+    private var transferJob: Job? = null
+    private var printJob: Job? = null
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
@@ -178,73 +192,146 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun download(file: RemoteFile, target: Uri) = viewModelScope.launch {
-        try {
-            val label = str(R.string.files_downloading, file.name)
-            _transfer.value = Transfer(label, 0, file.size)
-            withFtp { ftp ->
-                getApplication<Application>().contentResolver.openOutputStream(target)?.use { out ->
-                    ftp.download(file.path, out) { _transfer.value = Transfer(label, it, file.size) }
-                } ?: error(str(R.string.files_error_cant_write))
+    fun download(file: RemoteFile, target: Uri) {
+        if (transferJob?.isActive == true) return
+        transferJob = viewModelScope.launch {
+            val ctx = coroutineContext
+            val resolver = getApplication<Application>().contentResolver
+            try {
+                val label = str(R.string.files_downloading, file.name)
+                _transfer.value = Transfer(label, 0, file.size)
+                withFtp { ftp ->
+                    resolver.openOutputStream(target)?.use { out ->
+                        ftp.download(file.path, out) { ctx.ensureActive(); _transfer.value = Transfer(label, it, file.size) }
+                    } ?: error(str(R.string.files_error_cant_write))
+                }
+                _messages.tryEmit(str(R.string.files_msg_saved, file.name))
+            } catch (e: CancellationException) {
+                // Don't leave half a file behind in the user's folder.
+                withContext(NonCancellable + Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(resolver, target) } }
+                _messages.tryEmit(str(R.string.files_msg_transfer_canceled))
+                throw e
+            } catch (e: Exception) {
+                _messages.tryEmit(str(R.string.files_msg_download_failed, friendly(e)))
+            } finally {
+                _transfer.value = null
             }
-            _messages.tryEmit(str(R.string.files_msg_saved, file.name))
-        } catch (e: Exception) {
-            _messages.tryEmit(str(R.string.files_msg_download_failed, friendly(e)))
-        } finally {
-            _transfer.value = null
         }
     }
 
-    fun upload(source: Uri, printAfter: Boolean) = viewModelScope.launch {
-        val resolver = getApplication<Application>().contentResolver
-        val (name, size) = withContext(Dispatchers.IO) {
-            resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
-                if (c.moveToFirst()) (c.getString(0) ?: "upload.3mf") to c.getLong(1) else null
-            } ?: ("upload.3mf" to 0L)
-        }
-        val dir = _dir.value.trimEnd('/')
-        val path = "$dir/${name.replace('/', '_')}"
-        try {
-            val label = str(R.string.files_uploading, name)
-            _transfer.value = Transfer(label, 0, size)
-            withFtp { ftp ->
-                resolver.openInputStream(source)?.use { input ->
-                    ftp.upload(path, input) { _transfer.value = Transfer(label, it, size) }
-                } ?: error(str(R.string.files_error_cant_read))
+    /**
+     * Uploads a picked file to the current folder. Only sliced .3mf / .gcode files are accepted
+     * (the name is sanitized the same way as for shared files); an existing file of the same name
+     * is only replaced after [confirmOverwrite].
+     */
+    fun upload(source: Uri, printAfter: Boolean) {
+        if (transferJob?.isActive == true) return
+        viewModelScope.launch {
+            val resolver = getApplication<Application>().contentResolver
+            val (raw, size) = withContext(Dispatchers.IO) {
+                runCatching {
+                    resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) to (if (c.isNull(1)) 0L else c.getLong(1)) else null
+                    }
+                }.getOrNull() ?: (null to 0L)
             }
-            _messages.tryEmit(str(R.string.files_msg_uploaded, name))
-            refresh()
-            if (printAfter) preparePrint(RemoteFile(name, path, false, size, ""))
-        } catch (e: Exception) {
-            _messages.tryEmit(str(R.string.files_msg_upload_failed, friendly(e)))
-        } finally {
-            _transfer.value = null
+            val mime = withContext(Dispatchers.IO) { runCatching { resolver.getType(source) }.getOrNull() }
+            val name = uploadName(raw, mime)
+            if (name == null) {
+                _messages.tryEmit(str(R.string.files_msg_not_printable, raw ?: source.lastPathSegment.orEmpty()))
+                return@launch
+            }
+            val dir = _dir.value
+            val pending = PendingUpload(source, dir, name, size, printAfter)
+            val exists = try {
+                withFtp { it.list(dir) }.any { !it.isDirectory && it.name == name }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false // The upload itself reports the problem.
+            }
+            if (exists) _overwrite.value = pending else startUpload(pending)
+        }
+    }
+
+    fun confirmOverwrite() {
+        val p = _overwrite.value ?: return
+        _overwrite.value = null
+        startUpload(p)
+    }
+
+    fun cancelOverwrite() {
+        _overwrite.value = null
+    }
+
+    /** Cancels the running upload or download (the transfer card's Cancel button). */
+    fun cancelTransfer() {
+        transferJob?.cancel()
+    }
+
+    private fun startUpload(u: PendingUpload) {
+        if (transferJob?.isActive == true) return
+        val path = "${u.dir.trimEnd('/')}/${u.name}"
+        transferJob = viewModelScope.launch {
+            val ctx = coroutineContext
+            val resolver = getApplication<Application>().contentResolver
+            try {
+                val label = str(R.string.files_uploading, u.name)
+                _transfer.value = Transfer(label, 0, u.size)
+                withFtp { ftp ->
+                    resolver.openInputStream(u.source)?.use { input ->
+                        ftp.upload(path, input) { ctx.ensureActive(); _transfer.value = Transfer(label, it, u.size) }
+                    } ?: error(str(R.string.files_error_cant_read))
+                }
+                _messages.tryEmit(str(R.string.files_msg_uploaded, u.name))
+                refresh()
+                if (u.printAfter) preparePrint(RemoteFile(u.name, path, false, u.size, ""))
+            } catch (e: CancellationException) {
+                // Remove the partial upload so it can't be printed by mistake.
+                withContext(NonCancellable) { runCatching { withFtp { it.delete(path) } } }
+                _messages.tryEmit(str(R.string.files_msg_transfer_canceled))
+                refresh()
+                throw e
+            } catch (e: Exception) {
+                _messages.tryEmit(str(R.string.files_msg_upload_failed, friendly(e)))
+            } finally {
+                _transfer.value = null
+            }
         }
     }
 
     /** Downloads a .3mf to the cache to read its plates, filaments and thumbnails. */
     fun preparePrint(file: RemoteFile) {
+        printJob?.cancel()
         holdConnection(printer.value?.id)
         if (!file.name.endsWith(".3mf", true)) {
             _printRequest.value = PrintRequest(file, null, loading = false)
             return
         }
-        _printRequest.value = PrintRequest(file, null, loading = true)
-        viewModelScope.launch {
-            val cache = File(getApplication<Application>().cacheDir, "project.3mf")
+        val request = PrintRequest(file, null, loading = true)
+        _printRequest.value = request
+        printJob = viewModelScope.launch {
+            // One temp file per request: two quick Print taps must not share (or delete) each other's file.
+            val cache = withContext(Dispatchers.IO) { File.createTempFile("project", ".3mf", getApplication<Application>().cacheDir) }
+            // Publish only while this request is still the open sheet: a dismissed sheet stays closed.
+            fun publish(r: PrintRequest) = _printRequest.compareAndSet(request, r)
             try {
                 withFtp { ftp -> cache.outputStream().use { ftp.download(file.path, it) } }
                 val info = withContext(Dispatchers.IO) { ThreeMf.read(cache) }
-                _printRequest.value = PrintRequest(file, info, loading = false)
+                publish(PrintRequest(file, info, loading = false))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _printRequest.value = PrintRequest(file, null, loading = false, error = friendly(e))
+                publish(PrintRequest(file, null, loading = false, error = friendly(e)))
             } finally {
-                cache.delete()
+                withContext(NonCancellable + Dispatchers.IO) { cache.delete() }
             }
         }
     }
 
     fun dismissPrint() {
+        printJob?.cancel()
+        printJob = null
         _printRequest.value = null
         holdConnection(null)
     }
@@ -317,6 +404,13 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /**
+         * Name to store a picked file under, or null when it isn't a .3mf / .gcode (including
+         * .gcode.3mf): path parts and control characters are stripped, so the name can't inject FTP
+         * commands or leave the current folder.
+         */
+        fun uploadName(raw: String?, mime: String?): String? = SendFileViewModel.printableName(raw, mime)
+
         /** Shortcut folders: path to @StringRes label. */
         val QUICK_DIRS: List<Pair<String, Int>> = listOf(
             "/" to R.string.files_dir_storage,

@@ -12,10 +12,13 @@ import com.fearmikey.handyprinter.net.SsdpDiscovery
 import com.fearmikey.handyprinter.printer.PrinterProbe
 import com.fearmikey.handyprinter.printer.ProbeResult
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -28,8 +31,34 @@ data class PrinterForm(
     val cameraMode: CameraMode = CameraMode.AUTO,
 )
 
+/** Outcome of comparing the certificate a probe saw with the pinned one. */
+internal sealed interface PinCheck {
+    /** Nothing pinned yet, or the same certificate: pin [pin]. */
+    data class Ok(val pin: String?) : PinCheck
+
+    /** The printer presented another certificate: keep [pinned] unless the user trusts the new one later. */
+    data class Changed(val pinned: String, val seen: String?) : PinCheck
+}
+
+internal fun checkPin(pinned: String?, seen: String?): PinCheck =
+    if (pinned == null || pinned == seen) PinCheck.Ok(seen) else PinCheck.Changed(pinned, seen)
+
+/**
+ * Renaming a printer or changing its camera/model needs no live probe: the host and access code
+ * are unchanged and its certificate is already pinned. So a printer that is off can still be renamed.
+ */
+internal fun canSaveWithoutProbe(existing: PrinterConfig?, form: PrinterForm): Boolean =
+    existing != null && existing.certFingerprint != null &&
+        existing.host == form.host.trim() && existing.accessCode == form.accessCode.trim()
+
+/**
+ * Add / edit printer form. The ViewModel is Activity-scoped (the app has no navigation library),
+ * so each opening of the screen starts a new [open] session that resets every field; "done" is a
+ * one-shot event, so a finished session can't close the next one.
+ */
 class AddPrinterViewModel(app: Application) : AndroidViewModel(app) {
     private val store = app.appContainer.store
+    private var session: String? = null
     private var editingId: String? = null
     private var pinnedFingerprint: String? = null
 
@@ -48,20 +77,36 @@ class AddPrinterViewModel(app: Application) : AndroidViewModel(app) {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
-    private val _saved = MutableStateFlow(false)
-    val saved: StateFlow<Boolean> = _saved.asStateFlow()
+    /** Set when the probe saw a different certificate: the save waits for the user's decision. */
+    private val _certPrompt = MutableStateFlow<PrinterConfig?>(null)
+    val certPrompt: StateFlow<PrinterConfig?> = _certPrompt.asStateFlow()
+
+    private val _done = Channel<Unit>(Channel.CONFLATED)
+    /** Fires once when the printer was saved or removed and the screen should close. */
+    val done: Flow<Unit> = _done.receiveAsFlow()
 
     private var scanJob: Job? = null
+    private var saveJob: Job? = null
 
-    fun load(editId: String?) {
-        if (editId == editingId && editId != null) return
+    /**
+     * Starts a screen session. [sessionId] survives rotation (rememberSaveable) but is new each
+     * time the screen opens: same id = keep the half-typed form, new id = fresh state.
+     */
+    fun open(sessionId: String, editId: String?) {
+        if (sessionId == session) return
+        session = sessionId
+        saveJob?.cancel()
+        while (_done.tryReceive().isSuccess) { /* drop a leftover event from the last session */ }
         editingId = editId
+        _testing.value = false
+        _error.value = null
+        _certPrompt.value = null
         val existing = editId?.let { store.get(it) }
-        if (existing != null) {
-            pinnedFingerprint = existing.certFingerprint
-            _form.value = PrinterForm(
-                existing.name, existing.host, existing.accessCode, existing.serial, existing.modelCode, existing.cameraMode,
-            )
+        pinnedFingerprint = existing?.certFingerprint
+        _form.value = if (existing != null) {
+            PrinterForm(existing.name, existing.host, existing.accessCode, existing.serial, existing.modelCode, existing.cameraMode)
+        } else {
+            PrinterForm()
         }
     }
 
@@ -102,47 +147,68 @@ class AddPrinterViewModel(app: Application) : AndroidViewModel(app) {
     fun save() {
         val f = _form.value
         if (f.host.isBlank()) { _error.value = str(R.string.setup_error_no_host); return }
+        if (!isPlausibleHost(f.host.trim())) { _error.value = str(R.string.setup_ip_invalid); return }
         if (f.accessCode.isBlank()) { _error.value = str(R.string.setup_error_no_code); return }
+        val existing = editingId?.let { store.get(it) }
+        if (canSaveWithoutProbe(existing, f)) {
+            commit(config(f, f.serial.trim().ifBlank { existing!!.serial }, existing!!.certFingerprint))
+            return
+        }
         _testing.value = true
-        viewModelScope.launch {
+        saveJob = viewModelScope.launch {
             val result = PrinterProbe.probe(f.host, f.accessCode)
             _testing.value = false
             when (result) {
                 is ProbeResult.Error -> _error.value = result.error.describe(getApplication())
                 is ProbeResult.Ok -> {
                     val serial = f.serial.trim().ifBlank { result.serial.orEmpty() }
-                    // A changed host may legitimately present the same printer; keep the pin only if it matches.
-                    val pin = if (pinnedFingerprint == null || pinnedFingerprint == result.fingerprint) result.fingerprint
-                    else pinnedFingerprint
-                    if (pinnedFingerprint != null && result.fingerprint != pinnedFingerprint) {
-                        _error.value = str(R.string.setup_warning_cert_changed)
+                    when (val pin = checkPin(pinnedFingerprint, result.fingerprint)) {
+                        is PinCheck.Ok -> commit(config(f, serial, pin.pin))
+                        // Don't save behind the user's back: show the warning and let them decide.
+                        is PinCheck.Changed -> _certPrompt.value = config(f, serial, pin.pinned)
                     }
-                    val cfg = PrinterConfig(
-                        id = editingId ?: UUID.randomUUID().toString(),
-                        name = f.name.trim().ifBlank { serial.ifBlank { f.host } },
-                        host = f.host.trim(),
-                        serial = serial,
-                        accessCode = f.accessCode.trim(),
-                        modelCode = f.modelCode,
-                        cameraMode = f.cameraMode,
-                        certFingerprint = pin,
-                    )
-                    store.upsert(cfg)
-                    if (editingId == null) store.select(cfg.id)
-                    _saved.value = true
                 }
             }
         }
     }
 
+    /** The user saw the certificate warning and saves anyway (the old pin stays; the Printer tab offers to trust the new one). */
+    fun confirmCertChange() {
+        val cfg = _certPrompt.value ?: return
+        _certPrompt.value = null
+        commit(cfg)
+    }
+
+    fun dismissCertChange() {
+        _certPrompt.value = null
+    }
+
+    private fun config(f: PrinterForm, serial: String, pin: String?) = PrinterConfig(
+        id = editingId ?: UUID.randomUUID().toString(),
+        name = f.name.trim().ifBlank { serial.ifBlank { f.host } },
+        host = f.host.trim(),
+        serial = serial,
+        accessCode = f.accessCode.trim(),
+        modelCode = f.modelCode,
+        cameraMode = f.cameraMode,
+        certFingerprint = pin,
+    )
+
+    private fun commit(cfg: PrinterConfig) {
+        store.upsert(cfg)
+        if (editingId == null) store.select(cfg.id)
+        _done.trySend(Unit)
+    }
+
     fun delete() {
         editingId?.let { store.remove(it) }
-        _saved.value = true
+        _done.trySend(Unit)
     }
 
     private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
     override fun onCleared() {
         scanJob?.cancel()
+        saveJob?.cancel()
     }
 }

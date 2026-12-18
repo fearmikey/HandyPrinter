@@ -136,12 +136,18 @@ fun PrinterScreen(
         val pager = rememberPagerState { 3 }
         val scope = rememberCoroutineScope()
         val camera = @Composable { modifier: Modifier ->
-            CameraView(
-                connection = conn,
-                connected = status == ConnectionStatus.Connected,
-                modifier = modifier,
-                onFullscreen = { fullscreen = true },
-            )
+            if (fullscreen) {
+                // Not composed while the full-screen view runs: P1/A1 cameras serve one stream at a time,
+                // and the inline player would otherwise keep a second connection open.
+                Box(modifier.background(Color.Black))
+            } else {
+                CameraView(
+                    connection = conn,
+                    connected = status == ConnectionStatus.Connected,
+                    modifier = modifier,
+                    onFullscreen = { fullscreen = true },
+                )
+            }
         }
         val tabs = @Composable { modifier: Modifier ->
             Column(modifier) {

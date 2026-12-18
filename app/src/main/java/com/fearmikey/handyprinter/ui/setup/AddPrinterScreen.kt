@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.GppMaybe
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wifi
@@ -58,6 +59,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,21 +73,26 @@ import com.fearmikey.handyprinter.data.CameraMode
 import com.fearmikey.handyprinter.data.PrinterModel
 import com.fearmikey.handyprinter.ui.common.ConfirmDialog
 import com.fearmikey.handyprinter.ui.common.SectionCard
+import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddPrinterScreen(editId: String?, onDone: () -> Unit, vm: AddPrinterViewModel = viewModel(key = "add-$editId")) {
-    LaunchedEffect(editId) { vm.load(editId) }
+fun AddPrinterScreen(editId: String?, onDone: () -> Unit, vm: AddPrinterViewModel = viewModel(key = "add-printer")) {
+    // New id each time the screen opens, kept across rotation. Opening the session before the
+    // state is read means a re-opened screen never flashes the previous printer's values.
+    val session = rememberSaveable { UUID.randomUUID().toString() }
+    remember(session, editId) { vm.open(session, editId); true }
     val form by vm.form.collectAsState()
     val discovered by vm.discovered.collectAsState()
     val scanning by vm.scanning.collectAsState()
     val testing by vm.testing.collectAsState()
     val error by vm.error.collectAsState()
-    val saved by vm.saved.collectAsState()
+    val certPrompt by vm.certPrompt.collectAsState()
     var showCode by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val close by rememberUpdatedState(onDone)
 
-    LaunchedEffect(saved) { if (saved) onDone() }
+    LaunchedEffect(vm) { vm.done.collect { close() } }
     DisposableEffect(Unit) {
         if (editId == null) vm.startScan()
         onDispose { vm.stopScan() }
@@ -232,6 +240,16 @@ fun AddPrinterScreen(editId: String?, onDone: () -> Unit, vm: AddPrinterViewMode
             stringResource(R.string.setup_remove_text, form.name),
             stringResource(R.string.action_remove),
             onConfirm = vm::delete, onDismiss = { confirmDelete = false }, destructive = true)
+    }
+
+    if (certPrompt != null) {
+        ConfirmDialog(
+            stringResource(R.string.setup_cert_changed_title),
+            stringResource(R.string.setup_warning_cert_changed),
+            stringResource(R.string.setup_cert_changed_save),
+            onConfirm = vm::confirmCertChange, onDismiss = vm::dismissCertChange,
+            icon = Icons.Default.GppMaybe,
+        )
     }
 }
 

@@ -33,6 +33,11 @@
     <string name="files_msg_download_failed">Download failed: %1$s</string>
     <string name="files_msg_uploaded">Uploaded %1$s</string>
     <string name="files_msg_upload_failed">Upload failed: %1$s</string>
+    <string name="files_msg_not_printable">%1$s isn\'t a sliced .3mf or .gcode file, so it wasn\'t uploaded</string>
+    <string name="files_msg_transfer_canceled">Transfer canceled</string>
+    <string name="files_overwrite_title">Replace %1$s?</string>
+    <string name="files_overwrite_message">A file with this name is already in this folder on the printer. Uploading replaces it.</string>
+    <string name="files_overwrite_confirm">Replace</string>
     <string name="files_msg_print_started">Print started: %1$s</string>
 
     <!-- Files tab: errors -->
