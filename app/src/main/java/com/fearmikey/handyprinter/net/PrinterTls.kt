@@ -59,9 +59,11 @@ class PinnedTrustManager(private val pinnedFingerprint: String?) : X509TrustMana
 }
 
 /**
- * One TLS context per connection (MQTT session, FTPS session, camera stream). Within an FTPS
- * session the control and data channels share it, so the data channels can resume the control
- * channel's TLS session (the printer's FTP server may require session reuse).
+ * A TLS context pinned to one printer's certificate. Each connection builds its own (the MQTT
+ * session, every FTPS operation and every camera stream); they are not shared across connections.
+ * Within an FTPS operation the control and data channels share
+ * one, and the data channels go through [wrapResuming] so they resume the control channel's TLS
+ * session (the printer's FTP server may require session reuse).
  */
 class PrinterTls(pinnedFingerprint: String?) {
     val trustManager = PinnedTrustManager(pinnedFingerprint)
