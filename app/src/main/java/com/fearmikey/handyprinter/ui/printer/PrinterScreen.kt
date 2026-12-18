@@ -1,5 +1,6 @@
 package com.fearmikey.handyprinter.ui.printer
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -78,6 +79,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.data.PrinterConfig
+import com.fearmikey.handyprinter.printer.ConnectionError
 import com.fearmikey.handyprinter.printer.ConnectionStatus
 import com.fearmikey.handyprinter.printer.PrinterConnection
 import com.fearmikey.handyprinter.printer.displayText
@@ -143,7 +145,7 @@ fun PrinterScreen(
             } else {
                 CameraView(
                     connection = conn,
-                    connected = status == ConnectionStatus.Connected,
+                    connected = !status.isStale,
                     modifier = modifier,
                     onFullscreen = { fullscreen = true },
                 )
@@ -212,7 +214,7 @@ fun PrinterScreen(
                 }
             }
         }
-        if (fullscreen) FullscreenCamera(conn, status == ConnectionStatus.Connected) { fullscreen = false }
+        if (fullscreen) FullscreenCamera(conn, !status.isStale) { fullscreen = false }
     }
 }
 
@@ -275,12 +277,12 @@ fun StatusDot(status: ConnectionStatus) {
     val color = when (status) {
         ConnectionStatus.Connected -> StatusColors.ok
         ConnectionStatus.Connecting -> StatusColors.warn
-        is ConnectionStatus.Failed -> StatusColors.warn
+        is ConnectionStatus.Failed -> if (status.retrying) StatusColors.warn else StatusColors.error
         ConnectionStatus.Disconnected -> StatusColors.idle
         else -> StatusColors.error
     }
     // Pulse while the connection is still being (re)established.
-    val pulsing = status == ConnectionStatus.Connecting || status is ConnectionStatus.Failed
+    val pulsing = status == ConnectionStatus.Connecting || (status is ConnectionStatus.Failed && status.retrying)
     val alpha = if (pulsing) {
         val t = rememberInfiniteTransition(label = "statusPulse")
         t.animateFloat(1f, 0.3f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "alpha").value
@@ -288,17 +290,26 @@ fun StatusDot(status: ConnectionStatus) {
     Box(Modifier.size(10.dp).alpha(alpha).clip(CircleShape).background(color))
 }
 
+/**
+ * Short status label. A [ConnectionStatus.Failed] that doesn't retry (wrong serial) needs the
+ * user, so it must not say "Reconnecting".
+ */
+@StringRes
+internal fun statusLabelRes(status: ConnectionStatus): Int = when (status) {
+    ConnectionStatus.Connected -> R.string.printer_status_connected
+    ConnectionStatus.Connecting -> R.string.printer_status_connecting
+    ConnectionStatus.Disconnected -> R.string.printer_status_offline
+    is ConnectionStatus.Failed -> when {
+        status.retrying -> R.string.printer_status_reconnecting
+        status.error is ConnectionError.SubscribeRejected -> R.string.printer_status_serial_rejected
+        else -> R.string.printer_status_failed
+    }
+    is ConnectionStatus.AuthFailed -> R.string.printer_status_access_denied
+    is ConnectionStatus.CertificateChanged -> R.string.printer_status_certificate_changed
+}
+
 @Composable
-fun statusText(status: ConnectionStatus) = stringResource(
-    when (status) {
-        ConnectionStatus.Connected -> R.string.printer_status_connected
-        ConnectionStatus.Connecting -> R.string.printer_status_connecting
-        ConnectionStatus.Disconnected -> R.string.printer_status_offline
-        is ConnectionStatus.Failed -> R.string.printer_status_reconnecting
-        is ConnectionStatus.AuthFailed -> R.string.printer_status_access_denied
-        is ConnectionStatus.CertificateChanged -> R.string.printer_status_certificate_changed
-    },
-)
+fun statusText(status: ConnectionStatus) = stringResource(statusLabelRes(status))
 
 private class Banner(val icon: ImageVector, val title: String, val text: String, val actions: List<Pair<String, () -> Unit>>)
 
@@ -310,8 +321,14 @@ private fun StatusBanner(
     onTrust: (String) -> Unit,
 ) {
     val b = when (status) {
-        is ConnectionStatus.Failed -> Banner(Icons.Default.WifiOff, stringResource(R.string.printer_banner_unreachable_title), status.error.displayText(),
-            listOf(stringResource(R.string.printer_banner_retry_now) to onRetry))
+        is ConnectionStatus.Failed -> if (status.retrying) {
+            Banner(Icons.Default.WifiOff, stringResource(R.string.printer_banner_unreachable_title), status.error.displayText(),
+                listOf(stringResource(R.string.printer_banner_retry_now) to onRetry))
+        } else {
+            // No automatic retries (e.g. the printer rejected the serial): the user has to fix the printer entry.
+            Banner(Icons.Default.WifiOff, stringResource(R.string.printer_banner_failed_title), status.error.displayText(),
+                listOf(stringResource(R.string.printer_banner_edit_printer) to onEdit, stringResource(R.string.action_retry) to onRetry))
+        }
         is ConnectionStatus.AuthFailed -> Banner(Icons.Default.Lock, stringResource(R.string.printer_status_access_denied),
             stringResource(R.string.printer_banner_auth_text, status.error.displayText()),
             listOf(stringResource(R.string.printer_banner_edit_printer) to onEdit, stringResource(R.string.action_retry) to onRetry))

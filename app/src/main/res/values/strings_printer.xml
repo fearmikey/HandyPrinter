@@ -14,9 +14,12 @@
     <string name="printer_status_connecting">Connecting…</string>
     <string name="printer_status_offline">Offline</string>
     <string name="printer_status_reconnecting">Reconnecting</string>
+    <string name="printer_status_serial_rejected">Serial rejected</string>
+    <string name="printer_status_failed">Not connected</string>
     <string name="printer_status_access_denied">Access denied</string>
     <string name="printer_status_certificate_changed">Certificate changed</string>
     <string name="printer_banner_unreachable_title">Can\'t reach the printer</string>
+    <string name="printer_banner_failed_title">Can\'t connect to the printer</string>
     <string name="printer_banner_retry_now">Retry now</string>
     <!-- %1$s: error message from the printer -->
     <string name="printer_banner_auth_text">%1$s. The access code changes when LAN mode is toggled on the printer.</string>
@@ -95,6 +98,9 @@
     <string name="print_done_at">Done at</string>
     <string name="print_last_known">Last known</string>
     <string name="print_offline_notice">Not connected. Showing the last known state; controls are off until the printer is back.</string>
+    <string name="print_last_update_seconds">Last update %1$d s ago</string>
+    <string name="print_last_update_minutes">Last update %1$d min ago</string>
+    <string name="print_last_update_hours">Last update %1$d h ago</string>
     <string name="print_resume">Resume</string>
     <string name="print_pause">Pause</string>
     <string name="print_stop">Stop</string>

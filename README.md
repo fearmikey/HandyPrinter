@@ -67,6 +67,12 @@ JVM unit tests live in `app/src/test/java/com/fearmikey/handyprinter/`:
 - `ProtocolTest`: FTP `LIST` parsing, the camera auth packet, fan percentages, HMS code formatting, incremental report merging, and the shared-file name/type check.
 - `UiLogicTest`: preheat preset JSON round trip and clamping, IP/host validation, connection error mapping.
 - `CameraZoomTest`: the camera zoom math (pinch limits, pan clamping, double tap in/out).
+- `UiRulesTest`: value dialog range check, "Done at" visibility, certificate pin check, upload name filter, camera stale timing.
+- `FilamentPresetsTest`: filament types that aren't in the preset list.
+- `ConnectionRobustnessTest`: MQTT packet limits and malformed packets, rejected subscriptions, report parsing after a reconnect, the no-report watchdog, connection error mapping, discovery source address.
+- `MonitorLogicTest`: background monitor notifications (no duplicates, stop vs. failure, update throttling).
+- `FtpsTest`: path control-character rejection, cancelling a blocked upload, and TLS session resumption on the data connection against a local test server.
+- `QaFollowupsTest`: "Last update" age, a user stop shown as "Stopped", the status label for a rejected serial, storage error texts.
 
 Reports: `app/build/reports/tests/testDebugUnitTest/index.html`. Lint: `./gradlew lintDebug` (`app/build/reports/lint-results-debug.html`). There are no instrumented (`androidTest`) tests yet.
 

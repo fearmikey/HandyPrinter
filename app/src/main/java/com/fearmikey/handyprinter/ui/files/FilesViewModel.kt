@@ -12,8 +12,12 @@ import com.fearmikey.handyprinter.appContainer
 import com.fearmikey.handyprinter.data.PrinterConfig
 import com.fearmikey.handyprinter.files.ProjectInfo
 import com.fearmikey.handyprinter.files.ThreeMf
+import com.fearmikey.handyprinter.net.FtpsClient
 import com.fearmikey.handyprinter.net.PrinterStorage
 import com.fearmikey.handyprinter.net.RemoteFile
+import com.fearmikey.handyprinter.net.downloadCancellable
+import com.fearmikey.handyprinter.net.uploadCancellable
+import com.fearmikey.handyprinter.printer.ConnectionError
 import com.fearmikey.handyprinter.printer.PrinterCommands
 import com.fearmikey.handyprinter.printer.PrinterState
 import com.fearmikey.handyprinter.printer.Tray
@@ -23,7 +27,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -114,11 +117,11 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun <T> withFtp(block: (PrinterStorage) -> T): T = ftpLock.withLock {
+    private suspend fun <T> withFtp(block: suspend (PrinterStorage) -> T): T = ftpLock.withLock {
         withContext(Dispatchers.IO) {
             val p = printer.value ?: error(str(R.string.files_error_no_printer))
             val conn = container.connections.get(p.id) ?: error(str(R.string.files_error_no_printer))
-            conn.openStorage().use(block)
+            conn.openStorage().use { block(it) }
         }
     }
 
@@ -195,14 +198,14 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     fun download(file: RemoteFile, target: Uri) {
         if (transferJob?.isActive == true) return
         transferJob = viewModelScope.launch {
-            val ctx = coroutineContext
             val resolver = getApplication<Application>().contentResolver
             try {
                 val label = str(R.string.files_downloading, file.name)
                 _transfer.value = Transfer(label, 0, file.size)
                 withFtp { ftp ->
                     resolver.openOutputStream(target)?.use { out ->
-                        ftp.download(file.path, out) { ctx.ensureActive(); _transfer.value = Transfer(label, it, file.size) }
+                        // Cancel closes the data connection at once, even while blocked on the network.
+                        ftp.downloadCancellable(file.path, out) { _transfer.value = Transfer(label, it, file.size) }
                     } ?: error(str(R.string.files_error_cant_write))
                 }
                 _messages.tryEmit(str(R.string.files_msg_saved, file.name))
@@ -273,14 +276,14 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         if (transferJob?.isActive == true) return
         val path = "${u.dir.trimEnd('/')}/${u.name}"
         transferJob = viewModelScope.launch {
-            val ctx = coroutineContext
             val resolver = getApplication<Application>().contentResolver
             try {
                 val label = str(R.string.files_uploading, u.name)
                 _transfer.value = Transfer(label, 0, u.size)
                 withFtp { ftp ->
                     resolver.openInputStream(u.source)?.use { input ->
-                        ftp.upload(path, input) { ctx.ensureActive(); _transfer.value = Transfer(label, it, u.size) }
+                        // Cancel aborts the data connection; core deletes the partial file on the printer.
+                        ftp.uploadCancellable(path, input) { _transfer.value = Transfer(label, it, u.size) }
                     } ?: error(str(R.string.files_error_cant_read))
                 }
                 _messages.tryEmit(str(R.string.files_msg_uploaded, u.name))
@@ -316,7 +319,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             // Publish only while this request is still the open sheet: a dismissed sheet stays closed.
             fun publish(r: PrintRequest) = _printRequest.compareAndSet(request, r)
             try {
-                withFtp { ftp -> cache.outputStream().use { ftp.download(file.path, it) } }
+                withFtp { ftp -> cache.outputStream().use { ftp.downloadCancellable(file.path, it) } }
                 val info = withContext(Dispatchers.IO) { ThreeMf.read(cache) }
                 publish(PrintRequest(file, info, loading = false))
             } catch (e: CancellationException) {
@@ -396,14 +399,16 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         return dr * dr + dg * dg + db * db
     }
 
-    private fun friendly(e: Exception): String = when {
-        e.message?.contains("530") == true -> str(R.string.files_error_login_rejected)
-        e is java.net.SocketTimeoutException -> str(R.string.files_error_timeout)
-        e is java.net.ConnectException -> str(R.string.files_error_connect)
-        else -> e.message ?: e.javaClass.simpleName
-    }
+    private fun friendly(e: Exception): String =
+        storageError(e, printer.value?.host.orEmpty()).describe(getApplication())
 
     companion object {
+        /**
+         * FTPS failures as the app's connection errors, so the Files tab shows the same friendly,
+         * localized text as the Printer tab ("The printer closed the connection", "The printer's
+         * certificate changed…") instead of raw exception messages.
+         */
+        fun storageError(e: Throwable, host: String): ConnectionError = ConnectionError.from(e, host, FtpsClient.PORT)
         /**
          * Name to store a picked file under, or null when it isn't a .3mf / .gcode (including
          * .gcode.3mf): path parts and control characters are stripped, so the name can't inject FTP

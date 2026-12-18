@@ -17,6 +17,7 @@ import com.fearmikey.handyprinter.printer.SpeedLevel
 import com.fearmikey.handyprinter.printer.Tray
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -57,12 +58,24 @@ class PrinterViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, ConnectionStatus.Disconnected)
 
     /**
-     * True while commands can reach the printer. While false the screen shows the last known
-     * state, marked as such, with the controls disabled.
+     * True while the state on screen is live ([ConnectionStatus.isStale] false). While false the
+     * screen shows the last known state, marked as such, with the controls disabled.
      */
     val connected: StateFlow<Boolean> = status
-        .map { it == ConnectionStatus.Connected }
+        .map { !it.isStale }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Wall-clock time (ms) of the last status report; 0 = none yet. For "Last update 2 min ago". */
+    val lastReportAt: StateFlow<Long> = connection
+        .flatMapLatest { it?.lastReportAt ?: flowOf(0L) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+
+    private val _stopRequestedFor = MutableStateFlow<String?>(null)
+    /**
+     * [PrinterState.jobKey] of the job the user stopped from this screen, so its FAILED end is
+     * shown as "Stopped" even when the firmware reports an error code other than "cancelled".
+     */
+    val stopRequestedFor: StateFlow<String?> = _stopRequestedFor
 
     val confirmActions get() = store.settings.value.confirmPrintActions
 
@@ -101,7 +114,10 @@ class PrinterViewModel(app: Application) : AndroidViewModel(app) {
     // Every command confirms that it was sent; the printer's next report then shows the new state.
     fun pause() = send(PrinterCommands.pause(), str(R.string.printer_msg_pausing))
     fun resume() = send(PrinterCommands.resume(), str(R.string.printer_msg_resuming))
-    fun stop() = send(PrinterCommands.stop(), str(R.string.printer_msg_stopping))
+    fun stop() {
+        _stopRequestedFor.value = state.value.jobKey
+        send(PrinterCommands.stop(), str(R.string.printer_msg_stopping))
+    }
     fun setSpeed(level: SpeedLevel) = send(PrinterCommands.speed(level), str(R.string.printer_msg_speed_set, str(level.labelRes), level.percent))
     fun setLight(on: Boolean) = send(PrinterCommands.chamberLight(on), str(if (on) R.string.printer_msg_light_on else R.string.printer_msg_light_off))
     fun setNozzle(t: Int) = send(PrinterCommands.nozzleTemp(t), tempMessage(R.string.printer_msg_nozzle_target, R.string.printer_msg_nozzle_off, t))
