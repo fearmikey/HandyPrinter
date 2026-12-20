@@ -1,8 +1,0 @@
-• Guided printer setup with LAN Only and Developer mode steps
-• Control check confirms the printer accepts commands
-• Refused commands are reported, with a Developer mode hint
-• Authorization alert explained on the alert card
-• Temperature targets limited to what each printer model supports
-• Plate previews stay visible with dark or light filament
-• Tap a plate preview to pinch-zoom and pan
-• Fixed Add/Edit printer closing right away when reopened
