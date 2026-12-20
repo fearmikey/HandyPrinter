@@ -73,6 +73,7 @@
     <string name="err_busy">The printer is busy with another print. Send the job again when it\'s done.</string>
     <string name="err_no_storage">The printer needs a storage card for this. Insert one and send the job again.</string>
     <string name="err_storage_full">The printer\'s storage card is full. Free some space and send the job again.</string>
+    <string name="err_command_rejected">The printer\'s firmware blocks commands from apps other than the vendor\'s. On the printer\'s screen open Settings → Network (WLAN), turn on LAN Only mode, and turn on Developer mode at the bottom of that menu, then try again.</string>
 
     <string name="camera_mode_auto">Automatic</string>
     <string name="camera_mode_rtsps">RTSP over TLS (X1 / H2 series)</string>

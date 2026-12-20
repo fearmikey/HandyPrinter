@@ -13,8 +13,8 @@ android {
         applicationId = "com.fearmikey.handyprinter"
         minSdk = 26            // must be >= 24: the release is signed with v2+v3 only
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
 
     }
 

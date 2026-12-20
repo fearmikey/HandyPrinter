@@ -10,8 +10,10 @@ import kotlin.math.roundToInt
  * X1 printers push the full status every time; P1/A1 printers only push changed fields after a
  * `pushall`. Both are handled by deep-merging every `print` object into one accumulated document
  * and parsing that.
+ *
+ * Command acknowledgements (replies carrying a `result`) are passed to [onAck].
  */
-class ReportParser {
+class ReportParser(private val onAck: (CommandAck) -> Unit = {}) {
     private var merged = JSONObject()
     private var firmware = ""
     private var reportedModel = ""
@@ -23,6 +25,7 @@ class ReportParser {
         if (payload.isBlank()) return null
         val root = runCatching { JSONObject(payload) }.getOrNull() ?: return null
         var changed = false
+        ackOf(root)?.let(onAck)
         root.optJSONObject("print")?.let {
             // Command acknowledgements share the "print" key; only merge status pushes.
             val cmd = it.optString("command")
@@ -203,6 +206,27 @@ class ReportParser {
 
         internal fun temp(v: Double?): Float? = v?.takeIf { it in MIN_TEMP..MAX_TEMP }?.toFloat()
 
+        private val DEV_MODE_HINTS = listOf("verif", "auth", "sign", "permission")
+
+        /**
+         * Finds a command acknowledgement (`{"print": {"command": ..., "sequence_id": ..., "result": ...,
+         * "reason": ...}}`, any top-level key). Status pushes and replies without a result are ignored.
+         */
+        internal fun ackOf(root: JSONObject): CommandAck? {
+            for (key in root.keys().asSequence().toList()) {
+                val o = root.optJSONObject(key) ?: continue
+                val cmd = o.optString("command")
+                if (cmd.isEmpty() || cmd == "push_status") continue
+                val result = o.optString("result")
+                if (result.isEmpty()) continue
+                val ok = result.equals("success", true) || result.equals("ok", true)
+                val reason = o.optString("reason").takeIf { it.isNotBlank() && !it.equals("success", true) }
+                val devMode = !ok && reason != null && DEV_MODE_HINTS.any { reason.contains(it, ignoreCase = true) }
+                return CommandAck(cmd, o.optString("sequence_id"), ok, reason, devMode)
+            }
+            return null
+        }
+
         /** Fan speeds are reported as "0".."15". Rounded to 10 % steps like the printer screen. */
         fun fanPercent(raw: String?): Int {
             val v = raw?.toIntOrNull() ?: return 0
@@ -220,6 +244,22 @@ class ReportParser {
         }
     }
 }
+
+/** The printer's reply to one request ([sequenceId] echoes the request's `sequence_id`). */
+data class CommandAck(
+    val command: String,
+    val sequenceId: String,
+    val ok: Boolean,
+    val reason: String?,
+    val needsDeveloperMode: Boolean,
+)
+
+/**
+ * A request the printer refused: a failed acknowledgement ([command] / [reason] from the reply),
+ * or the authorization HMS alert ([HmsAlert.isCommandRejected]) appearing, which only
+ * LAN Only + Developer mode on the printer fixes ([needsDeveloperMode]).
+ */
+data class CommandRejection(val command: String?, val reason: String?, val needsDeveloperMode: Boolean)
 
 internal fun JSONObject.optDoubleOrNull(key: String): Double? =
     if (!has(key) || isNull(key)) null else optDouble(key).takeUnless { it.isNaN() }

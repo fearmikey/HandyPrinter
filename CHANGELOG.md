@@ -53,6 +53,21 @@ All notable changes to this project will be documented in this file.
 - Reopening the app from Recents after a share no longer brings back the old share with an expired file grant.
 - Discovery uses the address the announcement came from instead of trusting its Location text.
 - Reconnect backoff is only reset after the printer actually sent status, so a printer that drops every session isn't hammered.
+## [1.0.2] - 2026-12-03
+
+### Added
+- Guided setup for new printers: turn on LAN Only and Developer mode, find the printer, connect, then a control check that confirms the printer accepts commands.
+- "Check control" on the edit printer screen for printers added earlier.
+- Tap a plate preview to open it full screen with pinch-zoom, drag to pan and double-tap to zoom.
+
+### Improved
+- Commands the printer refuses are reported instead of being shown as sent, with a hint to turn on Developer mode when the firmware blocks third-party apps.
+- The authorization alert (HMS 0500_0500_0001_0007) is explained on the alert card and no longer raises a notification.
+- Plate previews get a light or dark background picked from the model's filament color, so dark prints stay visible in dark mode (and white ones in light mode).
+
+### Fixed
+- Nozzle and bed targets are limited to what the printer model supports (e.g. P1S bed 100 °C, A1 mini bed 80 °C), including preheat presets.
+- Opening Add or Edit printer a second time in a session no longer closes it immediately or shows the previous printer's details.
 
 ## [1.0.1] - 2026-12-02
 

@@ -74,6 +74,18 @@ class MonitorLogicTest {
         assertTrue(t.onState(st(GcodeState.RUNNING, hms = listOf(fatal, info)), 2).isEmpty())
     }
 
+    @Test
+    fun authorizationAlertIsNotNotified() {
+        // 0500_0500_0001_0007 is severity 1 (fatal) but follows a refused command from the app,
+        // which the printer screen already reports.
+        val t = PrintEventTracker()
+        val auth = HmsAlert(0x0500_0500L, 0x0001_0007L)
+        val fatal = HmsAlert(0x0300_0100L, 0x0001_0007L)
+        t.onState(st(GcodeState.IDLE), 0)
+        assertTrue(t.onState(st(GcodeState.IDLE, hms = listOf(auth)), 1).isEmpty())
+        assertEquals(listOf<PrintEvent>(PrintEvent.Hms(listOf(fatal))), t.onState(st(GcodeState.IDLE, hms = listOf(auth, fatal)), 2))
+    }
+
     private fun printer(state: GcodeState, status: ConnectionStatus, since: Long? = null, hasReport: Boolean = true) =
         MonitoredPrinter("p1", "P1S", PrinterState(gcodeState = state, hasReport = hasReport, progress = 37), status, since)
 
