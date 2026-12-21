@@ -50,7 +50,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Only on a fresh start: after recreation the ViewModel still holds the file. A launch from
         // Recents redelivers the original share intent, whose URI grant has usually expired: ignore it.
-        if (savedInstanceState == null && !isFromHistory(intent)) sendVm.handle(intent)
+        // A launch to send a shared / opened file defers the "What's new" dialog to the next normal launch.
+        val launchedForShare = savedInstanceState == null && !isFromHistory(intent) && sendVm.handle(intent)
         setContent {
             val settings by appContainer.store.settings.collectAsState()
             val dark = settings.themeMode.isDark()
@@ -65,7 +66,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             HandyPrinterTheme(darkTheme = dark, dynamicColor = settings.dynamicColor, pureBlack = settings.pureBlack) {
-                AppRoot()
+                AppRoot(launchedForShare = launchedForShare)
             }
         }
 

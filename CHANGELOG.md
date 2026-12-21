@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- A "What's new in version N" popup the first time the app opens after an update, listing the release's highlights (bundled in the app, nothing is downloaded). It shows once; it waits when the app was opened to send a shared file, and never appears on a fresh install. Open it again any time from Settings > About > What's new.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added
