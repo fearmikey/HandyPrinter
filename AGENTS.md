@@ -39,6 +39,7 @@ The app ships on F-Droid with **reproducible builds**: F-Droid builds the tag fr
 1. **Version**: never add to an already released `CHANGELOG.md` section; every new change set is a new version. Bump the patch version unless told otherwise.
    Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`.
 2. **Changelogs**: add `## [X.Y.Z] - YYYY-MM-DD` to `CHANGELOG.md` (Added / Improved / Fixed), and `fastlane/metadata/android/en-US/changelogs/<code>.txt` (short `•` bullets, plain text, under 500 characters). `<code>` is the recipe's `CurrentVersionCode`, i.e. the `versionCode`.
+   Also replace the `whats_new_items` string-array in `strings_app.xml` with the new release's highlights (the same points as the fastlane changelog): the app shows them once after the update.
 3. **README.md**: update features if user-visible behavior changed.
 4. **Manifest**: update `.agent_manifest.json` (`manifest_meta.app_version`, `last_updated`, and any affected entries).
 5. **Commit and tag**: one commit `Release X.Y.Z: <summary>` (no AI attribution), then an annotated tag `git tag -a vX.Y.Z -m "Handy Printer X.Y.Z"`. Push `master` and the tag (`git push origin master vX.Y.Z`). If the tag has been pushed, never move or re-create it: fix forward with a new version.

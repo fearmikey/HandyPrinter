@@ -48,6 +48,23 @@
     <string name="settings_about_version">Handy Printer %1$s</string>
     <string name="settings_about_text">Free software (GPL-3.0-or-later) for monitoring and controlling 3D printers over your local network. No account, no cloud relay, no analytics: the app only ever talks to the printers you add.\n\nIndependent project, not affiliated with or endorsed by the printer manufacturer. Product names are used only to describe compatibility.</string>
     <string name="settings_about_source">Source: github.com/fearmikey/HandyPrinter</string>
+    <string name="settings_whats_new">What\'s new</string>
+    <!-- %1$s: version name, e.g. 1.1.0 -->
+    <string name="settings_whats_new_desc">Highlights of version %1$s</string>
+    <!-- One-time dialog after an update. %1$s: version name, e.g. 1.1.0 -->
+    <string name="whats_new_title">What\'s new in version %1$s</string>
+    <string name="whats_new_got_it">Got it</string>
+    <!-- Highlights of the CURRENT release, updated with every release (same points as fastlane changelogs/<versionCode>.txt). -->
+    <string-array name="whats_new_items">
+        <item>Guided printer setup that checks the printer accepts commands</item>
+        <item>Pause, Resume, Light and Stop on the print notification (Stop asks first)</item>
+        <item>Part ready alert once the bed has cooled after a print</item>
+        <item>Print history with Print again, and a preview of the plate being printed</item>
+        <item>Printer alerts explained in plain words</item>
+        <item>Extrude and change temperatures while a print is paused</item>
+        <item>Camera zoom and snapshots</item>
+        <item>Many connection and reliability fixes</item>
+    </string-array>
     <string name="settings_temp_presets">Temperature presets</string>
     <string name="settings_temp_presets_desc">One-tap preheat for nozzle and bed, shown on the Print tab and in the temperature dialogs.</string>
     <string name="settings_preset_edit">Edit preset</string>

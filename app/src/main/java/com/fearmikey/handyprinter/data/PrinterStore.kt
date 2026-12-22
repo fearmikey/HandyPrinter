@@ -88,6 +88,20 @@ class PrinterStore(context: Context) {
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
+    /**
+     * Printers or settings were saved before this process started: tells an update from a version
+     * without the "What's new" record apart from a fresh install. Read once, before anything writes.
+     */
+    val hadSavedData: Boolean = prefs.contains(KEY_PRINTERS) || prefs.all.keys.any { it.startsWith("set_") }
+
+    /** versionCode whose "What's new" the user has seen; null when never recorded. */
+    val whatsNewSeenVersion: Int?
+        get() = if (prefs.contains(KEY_WHATS_NEW_SEEN)) prefs.getInt(KEY_WHATS_NEW_SEEN, 0) else null
+
+    fun markWhatsNewSeen(versionCode: Int) {
+        prefs.edit { putInt(KEY_WHATS_NEW_SEEN, versionCode) }
+    }
+
     fun get(id: String): PrinterConfig? = _printers.value.firstOrNull { it.id == id }
 
     fun upsert(config: PrinterConfig) {
@@ -166,5 +180,6 @@ class PrinterStore(context: Context) {
     private companion object {
         const val KEY_PRINTERS = "printers_json"
         const val KEY_SELECTED = "selected_id"
+        const val KEY_WHATS_NEW_SEEN = "whats_new_seen_version"
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -94,6 +95,8 @@ import com.fearmikey.handyprinter.ui.common.ConfirmDialog
 import com.fearmikey.handyprinter.printer.Simulators
 import com.fearmikey.handyprinter.ui.common.IconBadge
 import com.fearmikey.handyprinter.ui.common.SectionCard
+import com.fearmikey.handyprinter.ui.common.AppVersion
+import com.fearmikey.handyprinter.ui.common.WhatsNewDialog
 import com.fearmikey.handyprinter.ui.theme.supportsDynamicColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,8 +112,14 @@ fun SettingsScreen(
     val store = context.appContainer.store
     val printers by store.printers.collectAsState()
     val settings by store.settings.collectAsState()
-    val version = remember(context) {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+    val appVersion = remember(context) { AppVersion.of(context) }
+    val version = appVersion.name
+    var showWhatsNew by remember { mutableStateOf(false) }
+    if (showWhatsNew) {
+        WhatsNewDialog(version, onDismiss = {
+            showWhatsNew = false
+            if (appVersion.code > 0) store.markWhatsNewSeen(appVersion.code)
+        })
     }
     val snackbar = remember { SnackbarHostState() }
     val scroll = rememberScrollState()
@@ -276,6 +285,14 @@ fun SettingsScreen(
                     stringResource(R.string.settings_about_source),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 8.dp),
+                )
+                ListItem(
+                    modifier = Modifier.padding(top = 4.dp).clip(MaterialTheme.shapes.medium).clickable { showWhatsNew = true },
+                    colors = listColors,
+                    leadingContent = { Icon(Icons.Default.NewReleases, null) },
+                    headlineContent = { Text(stringResource(R.string.settings_whats_new)) },
+                    supportingContent = { Text(stringResource(R.string.settings_whats_new_desc, version)) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                 )
             }
         }

@@ -66,6 +66,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fearmikey.handyprinter.appContainer
+import com.fearmikey.handyprinter.data.WhatsNew
+import com.fearmikey.handyprinter.ui.common.AppVersion
+import com.fearmikey.handyprinter.ui.common.WhatsNewDialog
 import com.fearmikey.handyprinter.ui.files.FilesScreen
 import com.fearmikey.handyprinter.ui.files.FilesViewModel
 import com.fearmikey.handyprinter.ui.printer.PrinterScreen
@@ -85,13 +88,28 @@ private enum class Tab(@StringRes val label: Int) {
  */
 @Composable
 fun AppRoot(
+    /** This launch was to send a shared / opened file: no "What's new" dialog until a normal launch. */
+    launchedForShare: Boolean = false,
     sendVm: SendFileViewModel = viewModel(),
     filesVm: FilesViewModel = viewModel(),
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.PRINTER) }
     var route by rememberSaveable { mutableStateOf<String?>(null) }
     val incoming by sendVm.files.collectAsState()
-    val printers by LocalContext.current.appContainer.store.printers.collectAsState()
+    val context = LocalContext.current
+    val store = context.appContainer.store
+    val printers by store.printers.collectAsState()
+
+    // "What's new in version N", once after an update (decided once per launch, see WhatsNew).
+    val appVersion = remember(context) { AppVersion.of(context) }
+    var whatsNewPending by rememberSaveable {
+        mutableStateOf(WhatsNew.shouldShow(store.whatsNewSeenVersion, appVersion.code, store.hadSavedData, launchedForShare))
+    }
+    LaunchedEffect(Unit) {
+        if (appVersion.code > 0 && WhatsNew.recordSilently(store.whatsNewSeenVersion, store.hadSavedData)) {
+            store.markWhatsNewSeen(appVersion.code)
+        }
+    }
 
     val localNetworkMissing = rememberRuntimePermissions(hasPrinters = printers.isNotEmpty())
 
@@ -127,6 +145,13 @@ fun AppRoot(
                 AddPrinterScreen(editId = s.removePrefix("edit:").takeIf { s.startsWith("edit:") }, onDone = { route = null })
             }
         }
+    }
+    // Only over the main tabs: never over add/edit printer or a file being sent.
+    if (whatsNewPending && screen == MAIN) {
+        WhatsNewDialog(appVersion.name, onDismiss = {
+            whatsNewPending = false
+            store.markWhatsNewSeen(appVersion.code)
+        })
     }
 }
 
