@@ -1,0 +1,1 @@
+• A “What's new” popup after an update; open it again under Settings > About

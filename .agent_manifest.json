@@ -1,8 +1,8 @@
 {
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
-    "last_updated": "2026-12-20",
-    "app_version": "1.1.0 (versionCode 4)"
+    "last_updated": "2026-12-29",
+    "app_version": "1.1.1 (versionCode 5)"
   },
   "project": {
     "name": "Handy Printer",
@@ -234,7 +234,6 @@
     "Printers in cloud mode with newer 'authorization control' firmware need LAN Only + Developer mode; the app can't control them otherwise. The add-printer walkthrough explains this and verifies control (M400 + ack); refusals are surfaced (snackbar + alert explanation). Owner-tested on a P1S 2026-12-03: with Developer mode off the control check reports REFUSED and the printer raises HMS 0500_0500_0001_0007; after enabling Developer mode (at the bottom of the printer's Network/WLAN menu) it reports OK. Which signal triggered REFUSED (failed ack vs. HMS) wasn't logged; the full walkthrough was exercised only against the debug simulator.",
     "No skip-objects, no AI-detector (xcam) toggles, no firmware update, HMS descriptions only for the ~65 most common codes (own wording in HmsText, incl. 0500_0500_0001_0007 = command refused by authorization firmware; the full descriptions database is vendor-owned), and the background notification still shows codes only.",
     "UI text is in string resources (values/strings*.xml) but there are no translations yet. Still inline English: debug-only simulator labels, axis labels (X+/Y-/Z+), 'AMS' and model / website names, raw system exception text passed through ConnectionError.Other / FTPS error fallbacks, and MqttAuthException's own message (no longer shown in the UI). HMS severity/module labels are string resources (hms_* in strings_domain.xml).",
-    "fastlane images (icon.png, featureGraphic.png, screenshots) not provided yet.",
     "The application/octet-stream share filters make Handy Printer show up for any generic binary file; non-.3mf/.gcode files are rejected with a message. Multi-file shares typed */* (some senders use it for mixed batches) don't list Handy Printer. Multi-file sharing is untested on a device.",
     "Opening the print sheet for a .3mf on the printer downloads the whole file over FTPS to read slice_info.config and the plate PNG (no ranged reads / parsed-project cache yet).",
     "Current-job thumbnail and print history were owner-tested on a P1S on 2026-12-18; the edge cases are still verified only with the debug simulator: on a real P1S the gcode_file/subtask_name values for prints started by this app, the slicer or the printer screen, file names with characters the printer re-encodes, and whole-file RETR of large projects are unverified; multi-plate jobs started elsewhere show no thumbnail (plate unknown). The thumbnail is not used as the monitor notification's large icon yet."
