@@ -1,8 +1,48 @@
-# Handy Printer
+<h1 align="center"><img src="docs/readme/header.svg" width="100%" alt="Handy Printer"></h1>
+
+<p align="center">
+  <a href="https://github.com/fearmikey/HandyPrinter/releases/latest"><img src="https://img.shields.io/github/v/release/fearmikey/HandyPrinter?style=flat-square&color=1F9A60&labelColor=053B22&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-1F9A60?style=flat-square&labelColor=053B22" alt="Android 8.0+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-1F9A60?style=flat-square&labelColor=053B22" alt="license GPL-3.0-or-later"></a>
+  <img src="https://img.shields.io/badge/cloud-none-1F9A60?style=flat-square&labelColor=053B22" alt="cloud none">
+</p>
+
+<p align="center">
+  <a href="#on-the-wire">On the wire</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#printer-setup">Printer setup</a> ·
+  <a href="#permissions">Permissions</a> ·
+  <a href="#building">Building</a>
+</p>
 
 A free and open-source Android companion app for Bambu Lab 3D printers that works entirely over your local network. No account, no vendor cloud, no relay servers, no analytics: the app only talks to the printers you add.
 
 > Independent project, not affiliated with or endorsed by Bambu Lab. Product names are used only to describe compatibility.
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="160" alt="Print"><br><sub>Print</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="160" alt="Start a print"><br><sub>Start a print</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="160" alt="Filament"><br><sub>Filament</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="160" alt="Control"><br><sub>Control</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="160" alt="Files"><br><sub>Files</sub></td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## On the wire
+
+Everything the app sends goes from your phone to your printer, over these connections:
+
+| Layer | Connection | Port |
+|---|---|:---:|
+| Status and control | MQTT over TLS | `8883` |
+| Files and timelapses | FTPS | `990` |
+| Camera, X1 / H2 | RTSP over TLS | `322` |
+| Camera, P1 / A1 | JPEG stream over TLS | `6000` |
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## Features
 
@@ -19,6 +59,8 @@ A free and open-source Android companion app for Bambu Lab 3D printers that work
 - **Notifications**: when the app is open while a print runs, an optional background monitor starts; it keeps the local connection open after you leave the app and notifies you when the print finishes, fails, pauses or raises an alert, and when the bed has cooled enough to take the part off (part-ready alert, threshold in Settings). The print notification has Pause / Resume, Light and Stop buttons; Stop asks for confirmation first. The monitor stops a minute after all printers are idle.
 - **Multiple printers**, Material 3 design with system/light/dark theme, optional wallpaper colors (Android 12+) and pure black dark mode; tablet and landscape layouts with a navigation rail and side-by-side camera.
 
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
 ## Printer setup
 
 1. On the printer: Settings → Network (WLAN) → turn on **LAN Only** mode, and note the IP address and access code.
@@ -26,6 +68,8 @@ A free and open-source Android companion app for Bambu Lab 3D printers that work
 3. In the app: Add printer and follow the walkthrough. It finds the printer, logs in with the access code and finishes with a control check. For printers added earlier, Edit printer → Check control runs the same check.
 
 On Android 17 and later the app asks for the **Nearby devices / local network** permission, which Android requires for any LAN access. If you deny it, the app can't reach your printers at all; grant it later in Android's app settings.
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## Permissions
 
@@ -40,6 +84,8 @@ On Android 17 and later the app asks for the **Nearby devices / local network** 
 ## Architecture
 
 Compose UI → `AndroidViewModel` (StateFlow) → `ConnectionManager` (one ref-counted `PrinterConnection` per printer) → small hand-written protocol clients in `net/` (MQTT 3.1.1, implicit FTPS, SSDP, camera streams). See `.agent_manifest.json` for the full code map.
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## Building
 
@@ -86,6 +132,8 @@ Debug builds contain an in-process fake P1S so you can try every screen without 
 The simulator code is in `app/src/debug/java/com/fearmikey/handyprinter/printer/`. Release builds use a no-op stub from `app/src/release/`, so none of it ships.
 
 The simulator bypasses the network clients in `net/` (MQTT, FTPS, camera), so it doesn't test them; that still needs a real printer.
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## License
 

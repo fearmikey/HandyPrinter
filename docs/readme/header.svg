@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" role="img" aria-label="Handy Printer: your Bambu Lab printer, straight over your own Wi-Fi">
+<title>Handy Printer: your Bambu Lab printer, straight over your own Wi-Fi</title>
+<defs>
+<clipPath id="card">
+<rect width="1200" height="340" rx="20"/>
+</clipPath>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#2BA76B" stop-opacity="1"/>
+<stop offset="0.55" stop-color="#0E7A4A" stop-opacity="1"/>
+<stop offset="1" stop-color="#053B22" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<style>.noz{animation:n 3.2s ease-in-out infinite alternate}@keyframes n{from{transform:translateX(-28px)}to{transform:translateX(28px)}}.lay{animation:l 3.2s ease-in-out infinite alternate}@keyframes l{from{width:16px}to{width:72px}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<g clip-path="url(#card)">
+<rect x="0" y="0" width="1200" height="340" rx="0" fill="url(#bg)" />
+<line x1="0.0" y1="0.0" x2="1200.0" y2="0.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="10.0" x2="1200.0" y2="10.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="20.0" x2="1200.0" y2="20.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="30.0" x2="1200.0" y2="30.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="40.0" x2="1200.0" y2="40.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="50.0" x2="1200.0" y2="50.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="60.0" x2="1200.0" y2="60.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="70.0" x2="1200.0" y2="70.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="80.0" x2="1200.0" y2="80.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="90.0" x2="1200.0" y2="90.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="100.0" x2="1200.0" y2="100.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="110.0" x2="1200.0" y2="110.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="120.0" x2="1200.0" y2="120.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="130.0" x2="1200.0" y2="130.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="140.0" x2="1200.0" y2="140.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="150.0" x2="1200.0" y2="150.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="160.0" x2="1200.0" y2="160.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="170.0" x2="1200.0" y2="170.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="180.0" x2="1200.0" y2="180.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="190.0" x2="1200.0" y2="190.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="200.0" x2="1200.0" y2="200.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="210.0" x2="1200.0" y2="210.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="220.0" x2="1200.0" y2="220.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="230.0" x2="1200.0" y2="230.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="240.0" x2="1200.0" y2="240.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="250.0" x2="1200.0" y2="250.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="260.0" x2="1200.0" y2="260.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="270.0" x2="1200.0" y2="270.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="280.0" x2="1200.0" y2="280.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="290.0" x2="1200.0" y2="290.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="300.0" x2="1200.0" y2="300.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="310.0" x2="1200.0" y2="310.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="320.0" x2="1200.0" y2="320.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<line x1="0.0" y1="330.0" x2="1200.0" y2="330.0" stroke="#fff" stroke-width="1" opacity=".045"/>
+<text x="70" y="128" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="66" font-weight="700" fill="#fff" text-anchor="start" letter-spacing="-1" >Handy Printer</text>
+<text x="72" y="170" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="23" font-weight="400" fill="#D6FBE5" text-anchor="start" letter-spacing="0" >Your Bambu Lab printer, straight over your own Wi-Fi</text>
+<text x="72" y="208" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="700" fill="#8FF7BD" text-anchor="start" letter-spacing="2.5" >LAN ONLY  ·  NO ACCOUNT  ·  NO CLOUD</text>
+<text x="72" y="264" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="600" fill="#D6FBE5" text-anchor="start" letter-spacing="0" >Layer 34 / 40</text>
+<text x="612" y="264" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="700" fill="#D6FBE5" text-anchor="end" letter-spacing="0" >85%</text>
+<rect x="72" y="276" width="540" height="12" rx="6" fill="#fff" opacity=".2"/>
+<rect x="72" y="276" width="459" height="12" rx="6" fill="#8FF7BD" />
+<rect x="790" y="34" width="300" height="272" rx="18" fill="#06351F" stroke="#fff" stroke-width="7"/>
+<rect x="814" y="58" width="252" height="224" rx="6" fill="#0A4A2C" />
+<rect x="814" y="92" width="252" height="9" rx="2" fill="#D6FBE5" opacity=".85"/>
+<rect x="858" y="262" width="164" height="8" rx="4" fill="#73DAA2" />
+<rect x="853" y="253" width="176" height="8" rx="4" fill="#8FF7BD" />
+<rect x="848" y="244" width="187" height="8" rx="4" fill="#73DAA2" />
+<rect x="844" y="235" width="196" height="8" rx="4" fill="#8FF7BD" />
+<rect x="841" y="226" width="202" height="8" rx="4" fill="#73DAA2" />
+<rect x="840" y="217" width="205" height="8" rx="4" fill="#8FF7BD" />
+<rect x="895" y="208" width="84" height="8" rx="4" fill="#73DAA2" />
+<rect x="895" y="199" width="84" height="8" rx="4" fill="#8FF7BD" />
+<rect x="895" y="190" width="84" height="8" rx="4" fill="#73DAA2" />
+<rect x="895" y="181" width="84" height="8" rx="4" fill="#8FF7BD" />
+<rect x="895" y="172" width="84" height="8" rx="4" fill="#73DAA2" />
+<rect x="895" y="163" width="84" height="8" rx="4" fill="#8FF7BD" />
+<rect x="895" y="154" width="60" height="8" rx="4" fill="#FFF" class="lay"/>
+<g class="noz">
+<rect x="917" y="78" width="36" height="38" rx="5" fill="#fff" />
+<path d="M925,116 h20 l-7,14 h-6 z" stroke="none" stroke-width="2" fill="#fff" />
+<line x1="935.0" y1="130.0" x2="935.0" y2="154.0" stroke="#FFF" stroke-width="3" />
+</g>
+<rect x="832" y="271" width="216" height="7" rx="3" fill="#fff" />
+</g>
+</svg>
