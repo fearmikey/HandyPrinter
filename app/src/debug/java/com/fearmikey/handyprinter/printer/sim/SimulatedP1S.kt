@@ -27,9 +27,10 @@ import kotlin.math.sin
  *
  * Prints run compressed: about 3 minutes of real time at Standard speed, while the reported
  * times match a normal print. Test events ([events]) are triggered from Settings, or while idle
- * from the G-code console as `;sim <id>` (hms, runout, fail, finish, clear, fast, cf, camera, auth).
+ * from the G-code console as `;sim <id>` (hms, runout, overload, fail, finish, clear, fast, cf, camera, auth).
  * The error and HMS codes are made up for testing. They are not real printer codes, except the
- * authorization alert (`auth`: refuse every command like firmware without Developer mode).
+ * authorization alert (`auth`: refuse every command like firmware without Developer mode) and the
+ * AMS overload (`overload`: the pair a real P1S sends for a tangled spool in slot 1).
  */
 internal class SimulatedP1S : SimulatedPrinter {
     private val requests = Channel<String>(Channel.UNLIMITED)
@@ -122,6 +123,7 @@ internal class SimulatedP1S : SimulatedPrinter {
 
     override val events = listOf(
         "runout" to "Filament runout",
+        "overload" to "AMS slot 1 overloaded",
         "hms" to "HMS alert",
         "fail" to "Fail print",
         "finish" to "Finish now",
@@ -284,6 +286,12 @@ internal class SimulatedP1S : SimulatedPrinter {
                 stage = 6
                 printError = 0x07008011L
                 hms += 0x07002000L to 0x00020002L
+            }
+            "overload" -> if (gcodeState == "RUNNING") {
+                pausedFromStage = 0
+                gcodeState = "PAUSE"
+                printError = 0x07008010L
+                hms += 0x07006000L to 0x00020001L
             }
             "fail" -> if (isActive()) endJob("FAILED", error = 0x0C004001L)
             "finish" -> if (gcodeState == "RUNNING") jobSeconds = jobTotalSeconds - 1
