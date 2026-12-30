@@ -46,6 +46,15 @@
     <string name="err_ams_feed">The AMS couldn\'t push filament to the toolhead. Cut the filament end straight, and check that the spool turns freely and the tubes are seated.</string>
     <string name="err_ams_retract">The filament couldn\'t be pulled back out of the toolhead. The spool may be stuck, or the filament may have snapped inside the extruder.</string>
     <string name="err_ams_motor_overload">The AMS feed motor is straining. The spool may be tangled or stuck.</string>
+    <string name="err_ams_overload">This filament is hard to pull. Check it for tangles, make sure the spool turns freely and the filament tubes aren\'t bent sharply, then resume.</string>
+    <string name="err_ams_motor_slip">The AMS feed motor is slipping on the filament. Pull the filament out, cut off the worn end and insert it again.</string>
+    <string name="err_ams_buffer">The filament buffer is stuck. Check for tangled filament and that the buffer\'s spring moves freely.</string>
+    <string name="err_ams_tube">A filament tube looks loose or broken. Check the tubes inside the AMS and between the AMS and the printer.</string>
+    <string name="err_ams_rfid">The spool\'s RFID tag couldn\'t be read. You can set the filament type and color yourself.</string>
+    <string name="err_ams_connection">The connection to the AMS is lost or unstable. Check that its cable is plugged in at both ends.</string>
+    <string name="err_ams_mapping">The printer couldn\'t work out which AMS slots this job uses. Resume to try again.</string>
+    <string name="err_runout_purging">Out of filament. The printer is flushing out what\'s left, please wait.</string>
+    <string name="err_runout_switched">Out of filament. The AMS switched to another slot with the same filament.</string>
     <string name="err_filament_broken">The filament may have snapped somewhere in the feed path. Check the tubes and the extruder.</string>
     <string name="err_purge_timeout">Flushing out the old filament took too long. The filament may be stuck or the nozzle clogged.</string>
     <string name="err_cutter">The filament cutter didn\'t work. Check that the cutter lever moves freely.</string>

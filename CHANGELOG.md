@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Improved
+- More AMS alerts are explained in plain words, with the slot when the code names one: overloaded slot (tangled or stuck spool), slipping feed motor, stuck filament buffer, loose tube, unreadable RFID tag, lost AMS connection, feed and unload failures, and automatic switch to another slot after a runout.
+
 ## [1.1.1] - 2026-12-29
 
 ### Added

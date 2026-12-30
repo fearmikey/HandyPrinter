@@ -20,8 +20,9 @@ data class ErrorDescription(
  * the UI keeps showing just the code.
  *
  * Codes from the AMS (module 0x07) and AMS Lite (0x12) carry the unit index and, for slot alerts,
- * 0x20 + slot in the attr word. Those are folded to unit 0 / slot 0 before the lookup, so one
- * entry covers every unit and slot.
+ * a part number whose low digit is the slot (0x20 + slot for filament, 0x60 + slot for overload...,
+ * see [SLOT_PARTS]). Those are folded to unit 0 / slot 0 before the lookup, so one entry covers
+ * every unit and slot.
  */
 object HmsText {
     /** `HMS_AAAA_BBBB_CCCC_DDDD`, the form the printer screen and public code lists use. */
@@ -47,9 +48,11 @@ object HmsText {
             unit = ((attr shr 16) and 0xFF).toInt().takeIf { it in 0..3 }
             a = a and 0xFF00FFFFL
             val part = ((attr shr 8) and 0xFF).toInt()
-            if (part in 0x20..0x23) {
-                slot = part - 0x20
-                a = (a and 0xFFFF00FFL) or 0x2000L
+            val base = part and 0xF0
+            if (base in SLOT_PARTS && part - base in 0..3) {
+                // P1/X1 firmware sends 0x70 for feed problems in any slot, so it doesn't mean slot 1.
+                slot = (part - base).takeIf { part != PART_FEED }
+                a = (a and 0xFFFF00FFL) or (base.toLong() shl 8)
             }
         }
         val key = hmsKey(a, code and 0xFFFFFFFFL)
@@ -69,6 +72,11 @@ object HmsText {
 
     private const val MODULE_AMS = 0x07
     private const val MODULE_AMS_LITE = 0x12
+
+    private const val PART_FEED = 0x70
+
+    /** AMS part numbers followed by the slot: slot motor, filament, RFID tag, overload, feeding. */
+    private val SLOT_PARTS = setOf(0x10, 0x20, 0x30, 0x60, PART_FEED)
 
     /** Exact HMS codes (AMS ones folded to unit 0 / slot 0). */
     private val HMS: Map<String, Int> = buildMap {
@@ -104,8 +112,39 @@ object HmsText {
             put("HMS_${m}_2000_0002_0003", R.string.err_filament_broken)
             put("HMS_${m}_2000_0002_0004", R.string.err_filament_broken)
             put("HMS_${m}_2000_0002_0005", R.string.err_purge_timeout)
+            put("HMS_${m}_2000_0003_0001", R.string.err_runout_purging)
+            put("HMS_${m}_2000_0003_0002", R.string.err_runout_switched)
             put("HMS_${m}_0100_0002_0002", R.string.err_ams_motor_overload)
+            put("HMS_${m}_1000_0001_0001", R.string.err_ams_motor_slip)
+            put("HMS_${m}_1000_0002_0002", R.string.err_ams_overload)
+            put("HMS_${m}_3000_0002_0002", R.string.err_ams_rfid)
+            put("HMS_${m}_4500_0002_0002", R.string.err_cutter)
+            put("HMS_${m}_4500_0002_0003", R.string.err_cutter)
+            put("HMS_${m}_5000_0002_0001", R.string.err_ams_connection)
+            put("HMS_${m}_7000_0002_0001", R.string.err_ams_retract)
         }
+        put("HMS_0700_6000_0002_0001", R.string.err_ams_overload)
+        put("HMS_0700_0100_0001_0001", R.string.err_ams_motor_slip)
+        put("HMS_0700_2000_0002_0016", R.string.err_ams_motor_slip)
+        // 0012 / 0024: the spool doesn't turn; 0017-0022, 0025: too much drag in the tubes.
+        for (c in listOf("0012", "0017", "0018", "0019", "0020", "0021", "0022", "0024", "0025")) {
+            put("HMS_0700_2000_0002_$c", R.string.err_ams_overload)
+        }
+        put("HMS_0700_2000_0002_0006", R.string.err_ams_tube)
+        put("HMS_0700_2000_0002_000A", R.string.err_ams_buffer)
+        put("HMS_0700_4000_0002_0004", R.string.err_ams_buffer)
+        put("HMS_0700_2000_0002_0015", R.string.err_filament_broken)
+        for (c in listOf("0001_0082", "0001_0083", "0001_0084", "0001_0085", "0002_0057")) {
+            put("HMS_0700_2000_$c", R.string.err_ams_rfid)
+        }
+        put("HMS_0700_4000_0002_0003", R.string.err_ams_connection)
+        put("HMS_0700_5000_0002_0002", R.string.err_ams_connection)
+        put("HMS_0700_7000_0002_0002", R.string.err_ams_feed)
+        put("HMS_0700_7000_0002_0003", R.string.err_extrusion)
+        put("HMS_0700_7000_0002_0004", R.string.err_ams_retract)
+        put("HMS_0700_7000_0002_0005", R.string.err_ams_feed)
+        put("HMS_0700_7000_0002_0006", R.string.err_purge_timeout)
+        put("HMS_0700_7000_0002_0008", R.string.err_ams_mapping)
         put("HMS_0700_2000_0002_0009", R.string.err_extrusion)
         put("HMS_1200_2000_0002_0006", R.string.err_extrusion)
         put("HMS_0700_2000_0002_0010", R.string.err_ams_feed)
@@ -180,7 +219,12 @@ object HmsText {
             put("${m}_8013", R.string.err_purge_timeout)
             put("${m}_8001", R.string.err_cutter)
             put("${m}_8002", R.string.err_cutter)
+            put("${m}_8012", R.string.err_ams_mapping)
         }
+        put("0700_800A", R.string.err_ams_tube)
+        put("0700_801B", R.string.err_ams_connection)
+        put("0700_801C", R.string.err_ams_connection)
+        put("0700_C008", R.string.err_ams_connection)
         put("0300_800B", R.string.err_cutter)
     }
 }
