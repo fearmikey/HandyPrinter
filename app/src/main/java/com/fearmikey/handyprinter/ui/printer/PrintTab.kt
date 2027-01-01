@@ -56,6 +56,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,6 +121,14 @@ internal fun showDoneAt(state: GcodeState, remainingMinutes: Int, connected: Boo
 internal fun printEndedByUser(s: PrinterState, stopRequestedFor: String?): Boolean =
     s.gcodeState == GcodeState.FAILED && (s.isUserCancel || (stopRequestedFor != null && stopRequestedFor == s.jobKey))
 
+internal enum class JobAction { PAUSE, STOP }
+
+/** False once the printer paused or ended the job by itself: an open "Pause print?" / "Stop print?" then has nothing to ask. */
+internal fun jobActionApplies(action: JobAction, state: GcodeState): Boolean = when (action) {
+    JobAction.PAUSE -> state.isActive && state != GcodeState.PAUSE
+    JobAction.STOP -> state.isActive
+}
+
 /** Age of the last status report in a readable unit. */
 internal data class LastUpdate(val value: Long, val unit: Unit) {
     enum class Unit { SECONDS, MINUTES, HOURS }
@@ -180,7 +189,10 @@ fun OfflineNotice(vm: PrinterViewModel) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean, stopped: Boolean, thumbnail: Bitmap?) {
-    var confirm by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf<JobAction?>(null) }
+    LaunchedEffect(s.gcodeState) {
+        if (confirm?.let { jobActionApplies(it, s.gcodeState) } == false) confirm = null
+    }
     val haptics = LocalHapticFeedback.current
     val showProgress = s.gcodeState.isActive || s.gcodeState == GcodeState.FINISH
     // Disconnected: the values are the last report, greyed out and labelled as such.
@@ -264,7 +276,7 @@ private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean, s
                 } else {
                     FilledTonalButton(
                         onClick = {
-                            if (vm.confirmActions) confirm = "pause"
+                            if (vm.confirmActions) confirm = JobAction.PAUSE
                             else { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.pause() }
                         },
                         enabled = connected,
@@ -273,7 +285,7 @@ private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean, s
                 }
                 OutlinedButton(
                     onClick = {
-                        if (vm.confirmActions) confirm = "stop"
+                        if (vm.confirmActions) confirm = JobAction.STOP
                         else { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.stop() }
                     },
                     enabled = connected,
@@ -285,12 +297,13 @@ private fun JobCard(vm: PrinterViewModel, s: PrinterState, connected: Boolean, s
         }
     }
     when (confirm) {
-        "pause" -> ConfirmDialog(stringResource(R.string.print_pause_confirm_title), stringResource(R.string.print_pause_confirm_text), stringResource(R.string.print_pause),
+        JobAction.PAUSE -> ConfirmDialog(stringResource(R.string.print_pause_confirm_title), stringResource(R.string.print_pause_confirm_text), stringResource(R.string.print_pause),
             onConfirm = { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.pause() },
             onDismiss = { confirm = null }, icon = Icons.Default.Pause)
-        "stop" -> ConfirmDialog(stringResource(R.string.print_stop_confirm_title), stringResource(R.string.print_stop_confirm_text), stringResource(R.string.print_stop),
+        JobAction.STOP -> ConfirmDialog(stringResource(R.string.print_stop_confirm_title), stringResource(R.string.print_stop_confirm_text), stringResource(R.string.print_stop),
             onConfirm = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.stop() },
             onDismiss = { confirm = null }, icon = Icons.Default.Stop, destructive = true)
+        null -> Unit
     }
 }
 
@@ -385,8 +398,8 @@ private fun AlertDescription(d: ErrorDescription) {
     val text = stringResource(d.textRes)
     val unit = d.amsUnit
     val where = when {
-        unit != null && d.amsSlot != null -> stringResource(R.string.hms_ams_slot, HmsText.amsLetter(unit), d.amsSlot + 1)
-        unit != null -> stringResource(R.string.hms_ams_unit, HmsText.amsLetter(unit))
+        unit != null && d.amsSlot != null -> stringResource(R.string.ams_slot, HmsText.amsLetter(unit), d.amsSlot + 1)
+        unit != null -> stringResource(R.string.ams_unit, HmsText.amsLetter(unit))
         else -> null
     }
     Text(

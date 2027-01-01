@@ -109,6 +109,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.files.ProjectInfo
 import com.fearmikey.handyprinter.net.RemoteFile
+import com.fearmikey.handyprinter.printer.HmsText
 import com.fearmikey.handyprinter.printer.PrinterState
 import com.fearmikey.handyprinter.printer.Tray
 import com.fearmikey.handyprinter.ui.common.ConfirmDialog
@@ -192,7 +193,8 @@ fun FilesScreen(vm: FilesViewModel = viewModel(), onAddPrinter: () -> Unit = {})
             if (printer != null) {
                 ExtendedFloatingActionButton(
                     onClick = { showUploadOptions = true },
-                    icon = { Icon(Icons.Default.Upload, null) },
+                    // The button hides its text from screen readers, so the icon carries the name.
+                    icon = { Icon(Icons.Default.Upload, stringResource(R.string.action_upload)) },
                     text = { Text(stringResource(R.string.action_upload)) },
                 )
             }
@@ -631,12 +633,13 @@ private fun MappingRow(type: String, color: String, selected: Int, trays: List<T
         )
         Box(Modifier.weight(1f)) {
             val current = trays.firstOrNull { it.globalIndex == selected }
-            OutlinedButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), modifier = Modifier.fillMaxWidth()) {
                 current?.let { Swatch(it.color, 18); Spacer(Modifier.width(8.dp)) }
                 Text(
                     current?.let { stringResource(R.string.print_sheet_tray_with_type, trayLabel(it), it.type) }
                         ?: stringResource(R.string.print_sheet_choose_slot),
-                    maxLines = 1,
+                    // Two lines: "AMS A, slot 1 · PETG" must not lose the material on a narrow phone.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -656,7 +659,7 @@ private fun MappingRow(type: String, color: String, selected: Int, trays: List<T
 @Composable
 private fun trayLabel(t: Tray): String =
     if (t.amsId == Tray.EXTERNAL_AMS_ID) stringResource(R.string.print_sheet_tray_external)
-    else stringResource(R.string.print_sheet_tray_ams, t.amsId + 1, ('A' + t.trayId).toString())
+    else stringResource(R.string.ams_slot, HmsText.amsLetter(t.amsId), t.trayId + 1)
 
 @Composable
 private fun Swatch(hex: String, sizeDp: Int = 16) {

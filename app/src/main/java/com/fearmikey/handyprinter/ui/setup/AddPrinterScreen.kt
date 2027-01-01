@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,7 +60,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -286,10 +292,21 @@ internal fun AdvancedFields(form: PrinterForm, vm: AddPrinterViewModel) {
     }
 }
 
+/**
+ * Why saving failed. It sits below the fields, where the keyboard used to cover it (the button then
+ * seemed to do nothing), so showing it closes the keyboard and scrolls it into view.
+ */
 @Composable
 internal fun ErrorBanner(text: String) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(text) {
+        keyboard?.hide()
+        requester.bringIntoView()
+    }
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+        Modifier.fillMaxWidth().bringIntoViewRequester(requester)
+            .semantics { liveRegion = LiveRegionMode.Polite }.clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

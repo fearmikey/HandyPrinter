@@ -180,6 +180,8 @@ class AddPrinterViewModel(app: Application) : AndroidViewModel(app) {
             commit(config(f, f.serial.trim().ifBlank { existing!!.serial }, existing!!.certFingerprint))
             return
         }
+        // Cleared first, so the same error on a second try is shown (and scrolled to) again.
+        _error.value = null
         _testing.value = true
         saveJob = viewModelScope.launch {
             val result = PrinterProbe.probe(f.host, f.accessCode)

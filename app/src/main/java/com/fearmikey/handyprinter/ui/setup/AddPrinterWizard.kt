@@ -119,22 +119,26 @@ internal fun AddPrinterWizard(vm: AddPrinterViewModel, onDone: () -> Unit) {
         },
         bottomBar = {
             Surface(tonalElevation = 2.dp) {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (step == WizardStep.FIND || step == WizardStep.CONNECT) {
-                        TextButton(onClick = goBack) { Text(stringResource(R.string.action_back)) }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    when (step) {
-                        WizardStep.PREPARE -> NextButton(R.string.wizard_continue, enabled = prepared) { stepIndex++ }
-                        WizardStep.FIND -> NextButton(R.string.wizard_continue, enabled = isPlausibleHost(form.host)) { stepIndex++ }
-                        WizardStep.CONNECT -> Row(Modifier.width(180.dp)) {
-                            SaveButton(testing, stringResource(R.string.wizard_connect), vm::save, enabled = form.accessCode.isNotBlank())
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    // Next to the button it enables: at the end of the instructions it started off-screen.
+                    if (step == WizardStep.PREPARE) PreparedCheck(prepared) { prepared = it }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (step == WizardStep.FIND || step == WizardStep.CONNECT) {
+                            TextButton(onClick = goBack) { Text(stringResource(R.string.action_back)) }
                         }
-                        WizardStep.CHECK -> NextButton(R.string.wizard_finish, enabled = true, onClick = onDone)
+                        Spacer(Modifier.weight(1f))
+                        when (step) {
+                            WizardStep.PREPARE -> NextButton(R.string.wizard_continue, enabled = prepared) { stepIndex++ }
+                            WizardStep.FIND -> NextButton(R.string.wizard_continue, enabled = isPlausibleHost(form.host)) { stepIndex++ }
+                            WizardStep.CONNECT -> Row(Modifier.width(180.dp)) {
+                                SaveButton(testing, stringResource(R.string.wizard_connect), vm::save, enabled = form.accessCode.isNotBlank())
+                            }
+                            WizardStep.CHECK -> NextButton(R.string.wizard_finish, enabled = true, onClick = onDone)
+                        }
                     }
                 }
             }
@@ -146,7 +150,7 @@ internal fun AddPrinterWizard(vm: AddPrinterViewModel, onDone: () -> Unit) {
         ) {
             StepHeader(step)
             when (step) {
-                WizardStep.PREPARE -> PrepareStep(prepared) { prepared = it }
+                WizardStep.PREPARE -> PrepareStep()
                 WizardStep.FIND -> FindStep(vm, form)
                 WizardStep.CONNECT -> ConnectStep(vm, form)
                 WizardStep.CHECK -> CheckStep(vm)
@@ -184,7 +188,7 @@ private fun Intro(@StringRes text: Int) {
 }
 
 @Composable
-private fun PrepareStep(prepared: Boolean, onPreparedChange: (Boolean) -> Unit) {
+private fun PrepareStep() {
     Intro(R.string.wizard_prepare_intro)
     SectionCard {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -196,16 +200,20 @@ private fun PrepareStep(prepared: Boolean, onPreparedChange: (Boolean) -> Unit) 
         }
     }
     Callout(Icons.Default.Info, R.string.wizard_prepare_why_title, R.string.wizard_prepare_why_body)
+    PrivacyNote()
+}
+
+@Composable
+private fun PreparedCheck(prepared: Boolean, onPreparedChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
             .toggleable(value = prepared, role = Role.Checkbox, onValueChange = onPreparedChange)
-            .padding(vertical = 4.dp),
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = prepared, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
         Text(stringResource(R.string.wizard_prepare_confirm), style = MaterialTheme.typography.bodyLarge)
     }
-    PrivacyNote()
 }
 
 @Composable

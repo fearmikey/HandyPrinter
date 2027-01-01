@@ -84,7 +84,6 @@
     <string name="print_sheet_choose_slot">Choose slot</string>
     <string name="print_sheet_tray_with_type">%1$s · %2$s</string>
     <string name="print_sheet_tray_external">External</string>
-    <string name="print_sheet_tray_ams">AMS %1$d-%2$s</string>
 
     <!-- Find models dialog -->
     <string name="find_models_title">Find models</string>

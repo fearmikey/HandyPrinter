@@ -48,6 +48,12 @@ sealed interface ConnectionStatus {
      * (and hide countdowns / disable print controls) while this is true.
      */
     val isStale: Boolean get() = this != Connected
+
+    /**
+     * True when "refresh" has to open a new session: there is none to ask for a report, or it is
+     * waiting to retry. Not while [Connecting], so tapping again doesn't restart an attempt.
+     */
+    val refreshReconnects: Boolean get() = this != Connected && this != Connecting
 }
 
 /**
@@ -192,7 +198,15 @@ class PrinterConnection(
         }
     }
 
+    /**
+     * Asks for a full report, or reconnects when there is no session. After a certificate change that
+     * tries the pinned certificate again; it never trusts the new one ([trustNewCertificate] does).
+     */
     fun refresh() {
+        if (status.value.refreshReconnects) {
+            restart()
+            return
+        }
         scope.launch { send(PrinterCommands.pushAll()) }
     }
 
