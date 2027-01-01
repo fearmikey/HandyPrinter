@@ -180,6 +180,16 @@ class ConnectionRobustnessTest {
     }
 
     @Test
+    fun refreshReconnectsWhenThereIsNoSession() {
+        assertTrue(ConnectionStatus.CertificateChanged("bb").refreshReconnects)
+        assertTrue(ConnectionStatus.AuthFailed(ConnectionError.Refused(4)).refreshReconnects)
+        assertTrue(ConnectionStatus.Failed(ConnectionError.Closed, retrying = true).refreshReconnects)
+        assertTrue(ConnectionStatus.Disconnected.refreshReconnects)
+        assertFalse(ConnectionStatus.Connected.refreshReconnects)
+        assertFalse(ConnectionStatus.Connecting.refreshReconnects)
+    }
+
+    @Test
     fun ssdpPrefersPacketSource() {
         val msg = "NOTIFY * HTTP/1.1\r\nNT: urn:bambulab-com:device:3dprinter:1\r\nUSN: 01P00A000000001\r\n" +
             "Location: 203.0.113.9\r\nDevModel.bambu.com: C12\r\n\r\n"

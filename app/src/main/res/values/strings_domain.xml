@@ -30,9 +30,9 @@
     <string name="hms_module_camera">Camera / sensors</string>
     <string name="hms_module_ams_lite">AMS Lite</string>
     <string name="hms_module_system">System</string>
-    <!-- AMS unit letter and slot number named by an AMS alert, e.g. "AMS B, slot 3" -->
-    <string name="hms_ams_slot">AMS %1$s, slot %2$d</string>
-    <string name="hms_ams_unit">AMS %1$s</string>
+    <!-- AMS unit letter and slot number, e.g. "AMS B, slot 3" -->
+    <string name="ams_slot">AMS %1$s, slot %2$d</string>
+    <string name="ams_unit">AMS %1$s</string>
     <!-- %1$s: where (e.g. "AMS A, slot 2"), %2$s: the description -->
     <string name="hms_where_text">%1$s: %2$s</string>
 

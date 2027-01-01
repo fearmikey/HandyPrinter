@@ -6,6 +6,14 @@ All notable changes to this project will be documented in this file.
 
 ### Improved
 - More AMS alerts are explained in plain words, with the slot when the code names one: overloaded slot (tangled or stuck spool), slipping feed motor, stuck filament buffer, loose tube, unreadable RFID tag, lost AMS connection, feed and unload failures, and automatic switch to another slot after a runout.
+- Add printer, step 1: the "LAN Only mode and Developer mode are on" checkbox now sits right above Continue, so it is visible without scrolling.
+- AMS slots have the same name everywhere, for example "AMS A, slot 1" (Filament tab, filament mapping and alerts).
+
+### Fixed
+- A wrong access code looked as if Connect did nothing, because the error was hidden behind the keyboard. The keyboard now closes and the error is scrolled into view.
+- Refresh on the Printer tab now reconnects when there is no connection, for example after "Certificate changed" once the right printer is back. It never trusts a new certificate by itself.
+- The Upload button on the Files tab has a name for screen readers.
+- "Pause print?" and "Stop print?" close when the printer has already paused or ended the job by itself.
 
 ## [1.1.1] - 2026-12-29
 

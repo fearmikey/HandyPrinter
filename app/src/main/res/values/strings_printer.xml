@@ -202,8 +202,6 @@
     <string name="filament_edit">Edit filament</string>
     <string name="filament_unload_current">Unload current filament</string>
     <string name="filament_load_busy_hint">Loading and unloading are available when no print is running.</string>
-    <!-- %1$d: AMS unit number -->
-    <string name="filament_ams_unit">AMS %1$d</string>
     <!-- %1$d: humidity level 1..5 -->
     <string name="filament_humidity_level">Level %1$d/5</string>
     <!-- %1$s: humidity percentage or level -->
@@ -216,8 +214,6 @@
     <string name="filament_options">Filament options</string>
     <string name="filament_empty">Empty</string>
     <string name="filament_in_use">In use</string>
-    <!-- %1$d: AMS unit number, %2$s: slot letter -->
-    <string name="filament_tray_name">AMS %1$d · slot %2$s</string>
     <string name="filament_no_info">No filament information.</string>
     <string name="filament_material">Material</string>
     <string name="filament_color">Color</string>

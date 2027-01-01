@@ -4,7 +4,9 @@ import com.fearmikey.handyprinter.data.PrinterConfig
 import com.fearmikey.handyprinter.printer.GcodeState
 import com.fearmikey.handyprinter.ui.common.parseInRange
 import com.fearmikey.handyprinter.ui.files.FilesViewModel
+import com.fearmikey.handyprinter.ui.printer.JobAction
 import com.fearmikey.handyprinter.ui.printer.cameraStaleSeconds
+import com.fearmikey.handyprinter.ui.printer.jobActionApplies
 import com.fearmikey.handyprinter.ui.printer.showDoneAt
 import com.fearmikey.handyprinter.ui.setup.PinCheck
 import com.fearmikey.handyprinter.ui.setup.PrinterForm
@@ -34,6 +36,17 @@ class UiRulesTest {
         assertFalse(showDoneAt(GcodeState.RUNNING, 42, connected = false))
         assertFalse(showDoneAt(GcodeState.RUNNING, 0, connected = true))
         assertFalse(showDoneAt(GcodeState.FINISH, 42, connected = true))
+    }
+
+    @Test
+    fun pauseAndStopQuestionsCloseWhenThePrinterGotThereFirst() {
+        assertTrue(jobActionApplies(JobAction.PAUSE, GcodeState.RUNNING))
+        assertFalse(jobActionApplies(JobAction.PAUSE, GcodeState.PAUSE))
+        assertFalse(jobActionApplies(JobAction.PAUSE, GcodeState.FINISH))
+        // A paused print can still be stopped.
+        assertTrue(jobActionApplies(JobAction.STOP, GcodeState.PAUSE))
+        assertFalse(jobActionApplies(JobAction.STOP, GcodeState.FINISH))
+        assertFalse(jobActionApplies(JobAction.STOP, GcodeState.FAILED))
     }
 
     @Test

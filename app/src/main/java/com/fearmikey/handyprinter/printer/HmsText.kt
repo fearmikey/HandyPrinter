@@ -33,8 +33,8 @@ object HmsText {
     /** `print_error` as `AAAA_BBBB`. */
     fun printErrorKey(error: Long): String = String.format(Locale.ROOT, "%04X_%04X", (error shr 16) and 0xFFFF, error and 0xFFFF)
 
-    /** AMS unit letter as printed on the unit: 0 = A, 1 = B, ... */
-    fun amsLetter(unit: Int): String = ('A' + unit).toString()
+    /** AMS unit letter: 0 = A, 1 = B, ... Ids that aren't a letter (AMS HT starts at 128) stay numbers, as before. */
+    fun amsLetter(unit: Int): String = if (unit in 0..25) ('A' + unit).toString() else (unit + 1).toString()
 
     fun describe(alert: HmsAlert): ErrorDescription? = describeHms(alert.attr, alert.code)
 

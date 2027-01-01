@@ -100,4 +100,12 @@ class HmsTextTest {
         assertEquals(R.string.err_ams_retract, HmsText.describePrintError(0x12018004L)?.textRes)
         assertEquals(R.string.err_extrusion, HmsText.describePrintError(0x07028007L)?.textRes)
     }
+
+    @Test
+    fun amsUnitLetters() {
+        assertEquals("A", HmsText.amsLetter(0))
+        assertEquals("D", HmsText.amsLetter(3))
+        // AMS HT ids start at 128, far past Z.
+        assertEquals("129", HmsText.amsLetter(128))
+    }
 }

@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fearmikey.handyprinter.R
 import com.fearmikey.handyprinter.printer.AmsUnit
+import com.fearmikey.handyprinter.printer.HmsText
 import com.fearmikey.handyprinter.printer.PrinterState
 import com.fearmikey.handyprinter.printer.Tray
 import com.fearmikey.handyprinter.ui.common.SectionCard
@@ -153,7 +154,7 @@ fun FilamentTab(vm: PrinterViewModel) {
 
 @Composable
 private fun AmsUnitCard(unit: AmsUnit, s: PrinterState, onTray: (Tray) -> Unit) {
-    SectionCard(title = stringResource(R.string.filament_ams_unit, unit.id + 1), icon = Icons.Default.Inventory2) {
+    SectionCard(title = stringResource(R.string.ams_unit, HmsText.amsLetter(unit.id)), icon = Icons.Default.Inventory2) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
             val humidity = unit.humidityPercent?.let { "$it%" } ?: unit.humidityLevel?.let { stringResource(R.string.filament_humidity_level, it) }
             if (humidity != null) {
@@ -177,7 +178,7 @@ private fun AmsUnitCard(unit: AmsUnit, s: PrinterState, onTray: (Tray) -> Unit) 
                 SpoolTile(
                     tray,
                     loaded = s.ams.trayNow == tray.globalIndex,
-                    label = "${'A' + i}",
+                    label = "${i + 1}",
                     modifier = Modifier.weight(1f),
                 ) { onTray(tray) }
             }
@@ -315,7 +316,7 @@ private fun TrayDialog(tray: Tray, state: PrinterState, connected: Boolean, onLo
     val name = if (tray.amsId == Tray.EXTERNAL_AMS_ID) {
         stringResource(R.string.filament_external_spool)
     } else {
-        stringResource(R.string.filament_tray_name, tray.amsId + 1, "${'A' + tray.trayId}")
+        stringResource(R.string.ams_slot, HmsText.amsLetter(tray.amsId), tray.trayId + 1)
     }
     val loaded = state.ams.trayNow == tray.globalIndex
     AlertDialog(
