@@ -1,0 +1,5 @@
+• A wrong access code now shows its error instead of hiding it behind the keyboard
+• Refresh reconnects when there is no connection, for example after “Certificate changed”
+• AMS slots have one name everywhere, for example “AMS A, slot 1”
+• More AMS alerts are explained in plain words
+• Setup, screen reader and pause dialog fixes

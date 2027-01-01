@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-31
+
 ### Improved
 - More AMS alerts are explained in plain words, with the slot when the code names one: overloaded slot (tangled or stuck spool), slipping feed motor, stuck filament buffer, loose tube, unreadable RFID tag, lost AMS connection, feed and unload failures, and automatic switch to another slot after a runout.
 - Add printer, step 1: the "LAN Only mode and Developer mode are on" checkbox now sits right above Continue, so it is visible without scrolling.
