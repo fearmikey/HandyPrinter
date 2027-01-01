@@ -56,7 +56,11 @@
     <string name="whats_new_got_it">Got it</string>
     <!-- Highlights of the CURRENT release, updated with every release (same points as fastlane changelogs/<versionCode>.txt). -->
     <string-array name="whats_new_items">
-        <item>A “What\'s new” popup after an update; open it again under Settings &gt; About</item>
+        <item>A wrong access code now shows its error instead of hiding it behind the keyboard</item>
+        <item>Refresh reconnects when there is no connection, for example after “Certificate changed”</item>
+        <item>AMS slots have one name everywhere, for example “AMS A, slot 1”</item>
+        <item>More AMS alerts are explained in plain words</item>
+        <item>Setup, screen reader and pause dialog fixes</item>
     </string-array>
     <string name="settings_temp_presets">Temperature presets</string>
     <string name="settings_temp_presets_desc">One-tap preheat for nozzle and bed, shown on the Print tab and in the temperature dialogs.</string>

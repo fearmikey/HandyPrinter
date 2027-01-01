@@ -2,7 +2,7 @@
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
     "last_updated": "2026-12-31",
-    "app_version": "1.1.1 (versionCode 5)"
+    "app_version": "1.1.2 (versionCode 6)"
   },
   "project": {
     "name": "Handy Printer",
